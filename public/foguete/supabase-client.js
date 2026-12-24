@@ -148,6 +148,19 @@ export async function salvarLancamento(payload) {
     if (error) { console.error('[salvarLancamento update]', error); return null; }
     return data;
   }
+  // Fallback: execução sem id mas com fila_local_id — tenta UPDATE pelo fila_local_id
+  if (payload.etapa === 'execucao' && payload.fila_local_id) {
+    const row = {};
+    for (const k of CAMPOS) if (k in payload) row[k] = payload[k];
+    const { data, error } = await sb
+      .from('foguete_lancamentos')
+      .update(row)
+      .eq('fila_local_id', payload.fila_local_id)
+      .select();
+    if (error) { console.error('[salvarLancamento update by fila_local_id]', error); }
+    else if (data && data.length > 0) return data[0];
+    // se não achou pelo fila_local_id, cai pro INSERT
+  }
   // INSERT: só manda o que foi definido (evita enviar colunas inexistentes)
   const row = {};
   for (const k of CAMPOS) if (payload[k] !== undefined) row[k] = payload[k];
