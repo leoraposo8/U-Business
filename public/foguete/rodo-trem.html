@@ -955,7 +955,7 @@ function app() {
       if (this.execPrecoFinal !== null && this.execPrecoFinal !== undefined) {
         d.novaLinha['R Valor'] = this.execPrecoFinal;
       }
-      d.novaLinha['F Check-in'] = this.execCheckin;
+      d.novaLinha['F Check in'] = this.execCheckin;
       if (this.exigeCartao()) d.novaLinha['Cartão UB'] = this.cartaoUsado;
       if (this.execComprovante) d.novaLinha['Comprovante'] = this.execComprovante.nome;
       window.finalizarLinhaExecucao?.(d.novaLinha);
