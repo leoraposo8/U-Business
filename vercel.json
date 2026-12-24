@@ -1,13 +1,10 @@
 {
+  "proxy": {
+    "entrypoint": "proxy.ts"
+  },
   "rewrites": [
     { "source": "/proposta-api/gerar-proposta", "destination": "/api/gerar-proposta" },
     { "source": "/proposta-api/interpretar-print", "destination": "/api/interpretar-print" },
-
-    { "source": "/(.*)", "has": [{ "type": "host", "value": "foguete.ubusiness.com.br" }], "destination": "/foguete/$1" },
-    { "source": "/(.*)", "has": [{ "type": "host", "value": "foguete.ubcotacoes.com.br" }], "destination": "/foguete/$1" },
-
-    { "source": "/(.*)", "has": [{ "type": "host", "value": "ubusiness.com.br" }], "destination": "/landing/$1" },
-    { "source": "/(.*)", "has": [{ "type": "host", "value": "www.ubusiness.com.br" }], "destination": "/landing/$1" },
 
     { "source": "/((?!api/|foguete/|landing/).*)", "destination": "/index.html" }
   ],
