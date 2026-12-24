@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Teste Supabase — Foguete</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <script type="module" src="./supabase-client.js"></script>
+</head>
+<body class="bg-gray-50 p-6 font-sans">
+  <div class="max-w-3xl mx-auto space-y-4"
+       x-data="teste()" x-init="carregar()">
+    <h1 class="text-2xl font-bold">🧪 Teste conexão Supabase</h1>
+
+    <template x-if="erro">
+      <div class="p-4 bg-red-100 border-2 border-red-400 rounded text-red-800">
+        ❌ <span x-text="erro"></span>
+      </div>
+    </template>
+
+    <template x-if="!erro && carregado">
+      <div class="p-4 bg-green-100 border-2 border-green-400 rounded text-green-800">
+        ✅ Conectado! Dados vindo do Supabase em tempo real.
+      </div>
+    </template>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div class="p-4 bg-white rounded border">
+        <h2 class="font-bold mb-2">📋 Contratantes (<span x-text="contratantes.length"></span>)</h2>
+        <ul class="text-sm space-y-1">
+          <template x-for="c in contratantes" :key="c.nome">
+            <li x-text="c.nome"></li>
+          </template>
+        </ul>
+      </div>
+      <div class="p-4 bg-white rounded border">
+        <h2 class="font-bold mb-2">🏪 Fornecedores (<span x-text="fornecedores.length"></span>)</h2>
+        <ul class="text-sm space-y-1">
+          <template x-for="f in fornecedores" :key="f.nome">
+            <li>
+              <span x-text="f.nome"></span>
+              <span class="text-gray-500 text-xs" x-text="'· ' + (f.tipo||'')"></span>
+            </li>
+          </template>
+        </ul>
+      </div>
+      <div class="p-4 bg-white rounded border">
+        <h2 class="font-bold mb-2">💳 Cartões UB (<span x-text="cartoes.length"></span>)</h2>
+        <ul class="text-sm space-y-1">
+          <template x-for="c in cartoes" :key="c.apelido">
+            <li>
+              <span x-text="c.apelido"></span>
+              <span class="text-gray-500 text-xs" x-text="' · ' + (c.taxa_padrao||0) + '%'"></span>
+            </li>
+          </template>
+        </ul>
+      </div>
+      <div class="p-4 bg-white rounded border">
+        <h2 class="font-bold mb-2">🏷️ ITENS PP (<span x-text="itens.length"></span>)</h2>
+        <ul class="text-sm space-y-1">
+          <template x-for="i in itens" :key="i.nome">
+            <li x-text="i.nome"></li>
+          </template>
+        </ul>
+      </div>
+    </div>
+
+    <div class="text-xs text-gray-500 mt-6">
+      Esperado: 8 contratantes, 6 fornecedores, 7 cartões, 13 itens.
+    </div>
+  </div>
+
+  <script>
+    function teste() {
+      return {
+        contratantes: [], fornecedores: [], cartoes: [], itens: [],
+        carregado: false, erro: null,
+        async carregar() {
+          try {
+            // aguarda o módulo supabase-client carregar
+            let tries = 0;
+            while (!window.fogueteSb && tries++ < 50) await new Promise(r => setTimeout(r, 50));
+            if (!window.fogueteSb) throw new Error('supabase-client não carregou');
+            const { getContratantes, getFornecedores, getCartoesUb, getItensPp } = window.fogueteSb;
+            [this.contratantes, this.fornecedores, this.cartoes, this.itens] =
+              await Promise.all([getContratantes(), getFornecedores(), getCartoesUb(), getItensPp()]);
+            this.carregado = true;
+          } catch (e) {
+            this.erro = e.message || String(e);
+            console.error(e);
+          }
+        }
+      };
+    }
+  </script>
+</body>
+</html>

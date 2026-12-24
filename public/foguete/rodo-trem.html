@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Foguete 🚀 — Rodoviário/Trem</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<script src="./supabase-wait.js"></script>
+<script type="module" src="./supabase-client.js"></script>
+<script src="./auth-gate.js" defer></script>
+  <script src="./fila-global.js"></script>
+  <script src="./calc-lucro.js"></script>
+<style>
+:root { --magenta:#8b1e8f; }
+.btn { padding:.5rem 1rem; border-radius:.5rem; font-weight:600; font-size:.875rem; transition:all .15s }
+.btn-primary { background:var(--magenta); color:white }
+.btn-primary:disabled { opacity:.4; cursor:not-allowed }
+.btn-primary:not(:disabled):hover { filter:brightness(1.1) }
+.btn-ghost { background:#f3f4f6; color:#374151 }
+.btn-ghost:hover { background:#e5e7eb }
+.input { width:100%; border:1px solid #d1d5db; border-radius:.5rem; padding:.625rem .75rem; font-size:.875rem }
+.input:focus { outline:none; border-color:var(--magenta); box-shadow:0 0 0 3px rgba(139,30,143,.1) }
+.label { display:block; font-size:.75rem; font-weight:600; color:#4b5563; margin-bottom:.25rem; text-transform:uppercase }
+.card { background:white; border:1px solid #e5e7eb; border-radius:.75rem; box-shadow:0 1px 3px rgba(0,0,0,.05) }
+.linha-tbl { width:100%; font-size:.75rem }
+.linha-tbl th { text-align:left; padding:.25rem .5rem; background:#f9fafb; color:#6b7280; font-weight:600; width:11rem }
+.linha-tbl td { padding:.25rem .5rem; color:#111827 }
+.linha-tbl tr { border-bottom:1px solid #f3f4f6 }
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+input[type=number] { -moz-appearance:textfield; appearance:textfield; }
+</style>
+</head>
+<body class="bg-gray-50">
+
+<div x-data="app()" x-init="init()">
+
+  <header class="bg-white border-b sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <div class="font-bold text-lg">Foguete 🚀 · Rodoviário / Trem</div>
+        <div class="text-xs text-gray-500">U Business · demo</div>
+      </div>
+      <div class="flex gap-2 items-center">
+        <a href="index.html" class="text-xs text-purple-600 hover:underline">Emissão</a>
+        <a href="hospedagem.html" class="text-xs text-purple-600 hover:underline">Hospedagem</a>
+        <a href="assento-bagagem.html" class="text-xs text-purple-600 hover:underline">Assento/Bag</a>
+        <a href="remarcacao-reembolso.html" class="text-xs text-purple-600 hover:underline">Remarc/Reemb</a>
+        <button class="btn btn-ghost text-xs" @click="verFila()">📋 Fila (<span x-text="filaPendentes().length"></span>)</button>
+        <button class="btn btn-ghost text-xs" @click="reset()">↺</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
+
+    <section>
+
+      <h1 class="text-xl font-bold mb-4" x-show="step !== 'fila'">Novo foguete — <span x-text="itemLabel()"></span></h1>
+
+      <!-- FILA GLOBAL -->
+      <div x-show="step === 'fila'" class="space-y-3">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-xl font-bold">Fila de demandas</h2>
+          <a href="index.html" class="btn btn-primary">+ Novo foguete</a>
+        </div>
+        <template x-if="!filaPendentes().length">
+          <div class="p-6 text-center text-gray-500 bg-white rounded-lg border">Nenhuma demanda na fila.</div>
+        </template>
+        <template x-for="d in filaPendentes()" :key="d.id">
+          <div class="card p-4">
+            <div class="flex justify-between items-start gap-3">
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs bg-gray-100 rounded px-2 py-0.5" x-text="d._meta.icon + ' ' + d._meta.label"></span>
+                  <span class="font-bold text-sm" x-text="d.titulo || ''"></span>
+                  <span x-show="d.novaLinha?.['AS Lucro Bruto'] != null"
+                        class="text-xs font-bold rounded px-2 py-0.5"
+                        :class="(d.novaLinha?.['AS Lucro Bruto']||0) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">
+                    LB: R$ <span x-text="(d.novaLinha?.['AS Lucro Bruto']||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})"></span>
+                  </span>
+                </div>
+                <div class="text-sm mt-1" x-text="d.linha1 || ''"></div>
+                <div class="text-xs text-gray-500" x-text="d.linha2 || ''"></div>
+              </div>
+              <div class="flex gap-1 shrink-0">
+                <button class="btn btn-ghost text-xs" @click="d._open = !d._open" x-text="d._open ? '▼' : '▸'"></button>
+                <button class="btn btn-primary text-xs" x-show="d.statusExec !== 'executado'" @click="acaoExecutar(d)">▶ Executar</button>
+                <button class="btn btn-ghost text-xs" @click="acaoEditar(d)" x-show="d.statusExec !== 'executado'">✏️</button>
+                <button class="btn btn-ghost text-xs" @click="excluir(d.id)">🗑️</button>
+              </div>
+            </div>
+            <div x-show="d.statusExec === 'executado'" class="mt-2 text-xs text-green-700">✓ Executado</div>
+            <div x-show="d._open && d.novaLinha" class="mt-3 border rounded-lg overflow-hidden">
+              <div class="px-3 py-1 bg-purple-50 text-xs font-semibold">Pré-visualização da linha (planilha)</div>
+              <template x-if="d.novaLinha?._comentarioAC">
+                <div class="m-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-xs">
+                  <div class="font-semibold text-yellow-900 mb-1">📝 Comentário na célula AC (Excel)</div>
+                  <div class="whitespace-pre-line text-gray-800" x-text="d.novaLinha._comentarioAC"></div>
+                </div>
+              </template>
+
+              <div class="md:flex text-xs">
+                <div class="md:flex-1 min-w-0">
+                  <template x-for="[k, v] in window.splitLinha(d.novaLinha).esq" :key="k">
+                    <div class="flex border-t">
+                      <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                      <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                    </div>
+                  </template>
+                </div>
+                <div class="md:flex-1 min-w-0 md:border-l">
+                  <template x-for="[k, v] in window.splitLinha(d.novaLinha).dir" :key="k">
+                    <div class="flex border-t">
+                      <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                      <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+        <!-- EXECUTADAS -->
+        <div class="mt-6 border-t pt-4">
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+            <h3 class="font-semibold text-sm text-gray-700">
+              ✅ Executadas (<span x-text="filaExecutadas().length"></span>)
+              <span x-show="filaExecutadas().length > 0" class="ml-2 text-xs"
+                    :class="somaLucroExec() >= 0 ? 'text-green-700' : 'text-red-700'">
+                · LB total: R$ <span x-text="somaLucroExec().toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})"></span>
+              </span>
+            </h3>
+            <div class="flex gap-2 items-center text-xs">
+              <label class="text-gray-600">De:</label>
+              <input type="date" class="input" x-model="filtroExecDe" style="width:9rem;padding:0.2rem 0.4rem;">
+              <label class="text-gray-600">Até:</label>
+              <input type="date" class="input" x-model="filtroExecAte" style="width:9rem;padding:0.2rem 0.4rem;">
+              <button class="btn btn-ghost text-xs" @click="filtroExecDe = window.fogueteFilaGlobal.hojeISO(); filtroExecAte = window.fogueteFilaGlobal.hojeISO()">Hoje</button>
+            </div>
+          </div>
+          <template x-if="!filaExecutadas().length">
+            <div class="p-4 text-center text-gray-400 text-sm bg-white rounded-lg border">Nenhuma execução no período selecionado</div>
+          </template>
+          <template x-for="d in filaExecutadas()" :key="d.id">
+            <div class="card p-4 border-green-200 bg-green-50/30">
+              <div class="flex justify-between items-start gap-3">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs bg-green-100 text-green-800 rounded px-2 py-0.5">✓ executado</span>
+                    <span class="text-xs bg-gray-100 rounded px-2 py-0.5" x-text="d._meta.icon + ' ' + d._meta.label"></span>
+                    <span class="font-bold text-sm" x-text="d.titulo || d.novaLinha?.['J ITEM'] || ''"></span>
+                    <span x-show="d.novaLinha?.['AS Lucro Bruto'] != null"
+                          class="text-xs font-bold rounded px-2 py-0.5"
+                          :class="(d.novaLinha?.['AS Lucro Bruto']||0) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">
+                      LB: R$ <span x-text="(d.novaLinha?.['AS Lucro Bruto']||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})"></span>
+                    </span>
+                    <span class="text-xs text-gray-500" x-text="(d.dataExec||'').slice(0,10)"></span>
+                  </div>
+                  <div class="text-sm mt-1" x-text="d.linha1 || ''"></div>
+                  <div class="text-xs text-gray-500" x-text="d.linha2 || ''"></div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button class="btn btn-ghost text-xs" @click="d._open = !d._open" x-text="d._open ? '▼' : '▸'"></button>
+                  <button class="btn btn-ghost text-xs text-red-600" @click="(window.fogueteFilaGlobal.remove(d.id), recarregarFila())">🗑️</button>
+                </div>
+              </div>
+              <div x-show="d._open && d.novaLinha" class="mt-3 border rounded-lg overflow-hidden bg-white">
+                <div class="px-3 py-1 bg-green-50 text-xs font-semibold">Linha executada (planilha)</div>
+                <template x-if="d.novaLinha?._comentarioAC">
+                  <div class="m-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-xs">
+                    <div class="font-semibold text-yellow-900 mb-1">📝 Comentário na célula AC (Excel)</div>
+                    <div class="whitespace-pre-line text-gray-800" x-text="d.novaLinha._comentarioAC"></div>
+                  </div>
+                </template>
+                <div class="md:flex text-xs">
+                  <div class="md:flex-1 min-w-0">
+                    <template x-for="[k, v] in window.splitLinha(d.novaLinha).esq" :key="k">
+                      <div class="flex border-t">
+                        <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                        <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                      </div>
+                    </template>
+                  </div>
+                  <div class="md:flex-1 min-w-0 md:border-l">
+                    <template x-for="[k, v] in window.splitLinha(d.novaLinha).dir" :key="k">
+                      <div class="flex border-t">
+                        <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                        <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Passo 0: escolher ITEM -->
+      <div class="card p-6" x-show="step === 0">
+        <h2 class="font-bold text-xl mb-4">O que você vai vender?</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="item === 'RODOVIÁRIO' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="item='RODOVIÁRIO'; step='P'">
+            <div class="text-2xl mb-1">🚌</div>
+            <div class="font-semibold">RODOVIÁRIO</div>
+            <div class="text-xs text-gray-500">Ônibus (Andorinha, Cometa, Lira Bus, etc)</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="item === 'OUTROS - Trem' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="item='OUTROS - Trem'; step='P'">
+            <div class="text-2xl mb-1">🚆</div>
+            <div class="font-semibold">TREM</div>
+            <div class="text-xs text-gray-500">Eurostar, SNCF, Trenitalia, Renfe, etc</div>
+          </button>
+        </div>
+        <div class="mt-6 flex justify-between">
+          <a href="index.html" class="btn btn-ghost">← Outro tipo (passagem, carro, etc)</a>
+          <button class="btn btn-primary" :disabled="!item" @click="step = 'P'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- P — Proposta -->
+      <div class="card p-6" x-show="step === 'P'">
+        <h2 class="font-bold text-xl mb-1">Proposta / Combinado</h2>
+        <p class="text-sm text-gray-500 mb-6">Print da proposta ou conversa com o cliente (opcional).</p>
+        <div class="border-2 border-dashed rounded-lg p-6 text-center bg-gray-50 mb-3" @click="$refs.propFile.click()">
+          <template x-if="!proposta">
+            <div class="text-sm text-gray-500">📎 Arraste / clique — print da proposta</div>
+          </template>
+          <template x-if="proposta">
+            <div class="text-sm font-semibold" x-text="proposta.nome"></div>
+          </template>
+          <input type="file" x-ref="propFile" class="hidden" @change="proposta = { nome: $event.target.files[0]?.name || 'proposta.pdf', id: 'PROP-'+Date.now() }">
+        </div>
+        <label class="flex items-center gap-2 text-sm text-gray-600">
+          <input type="checkbox" x-model="semProposta"> Sem proposta
+        </label>
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="step = 0">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="step = 'R0'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- R0 — Dados da viagem -->
+      <div class="card p-6" x-show="step === 'R0'">
+        <h2 class="font-bold text-xl mb-1">Dados da viagem</h2>
+        <p class="text-sm text-gray-500 mb-4">Passo R0 · origem, destino, datas, LOC</p>
+
+        <div class="space-y-3">
+          <!-- Contratante -->
+          <div class="relative">
+            <label class="label">Contratante (col E)</label>
+            <input class="input" x-model="contratante" @focus="mostraSugContrat=true" @blur="setTimeout(()=>mostraSugContrat=false, 200)" placeholder="Digite pra buscar...">
+            <div x-show="mostraSugContrat && contratantesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
+              <template x-for="c in contratantesFiltrados()" :key="c">
+                <div class="p-2 hover:bg-purple-50 cursor-pointer text-sm" @mousedown="contratante=c; mostraSugContrat=false" x-text="c"></div>
+              </template>
+            </div>
+            <div x-show="mostraSugContrat && !contratantesFiltrados().length && contratante" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 p-2 text-sm">
+              <div class="text-gray-500 mb-2">Não achou "<span x-text="contratante"></span>"</div>
+              <button class="btn btn-primary w-full" @mousedown="cadastrarContratante()">+ Cadastrar novo contratante</button>
+            </div>
+          </div>
+
+          <!-- Passageiros -->
+          <div>
+            <label class="label">Passageiros (col I)</label>
+            <input class="input" x-model="passageiros" placeholder="Ex: Rodrigo Jose Moura Ruic, Maria Silva">
+          </div>
+
+          <!-- Origem/Destino por extenso -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label">Origem (col M) <span class="text-gray-400 text-xs">— por extenso</span></label>
+              <input class="input" x-model="origem" placeholder="Ex: Pres Prudente">
+            </div>
+            <div>
+              <label class="label">Destino (col N) <span class="text-gray-400 text-xs">— por extenso</span></label>
+              <input class="input" x-model="destino" placeholder="Ex: São Paulo">
+            </div>
+          </div>
+
+          <!-- Cia -->
+          <div>
+            <label class="label">Empresa (col O) <span class="text-gray-400 text-xs">— capitalizado</span></label>
+            <input class="input" x-model="cia" placeholder="Ex: Andorinha, Cometa, Eurostar">
+          </div>
+
+          <!-- Só ida / Ida e volta -->
+          <div>
+            <label class="label">Trajeto</label>
+            <div class="flex gap-2">
+              <button class="flex-1 py-2 rounded border text-sm" :class="soIda ? 'border-purple-500 bg-purple-50 text-purple-700' : 'border-gray-300'" @click="soIda=true">Só ida</button>
+              <button class="flex-1 py-2 rounded border text-sm" :class="!soIda ? 'border-purple-500 bg-purple-50 text-purple-700' : 'border-gray-300'" @click="soIda=false">Ida e volta</button>
+            </div>
+          </div>
+
+          <!-- Datas -->
+          <div class="grid gap-3" :class="soIda ? 'grid-cols-1' : 'grid-cols-2'">
+            <div>
+              <label class="label">Data ida (col P)</label>
+              <input class="input" type="date" x-model="dataIda">
+            </div>
+            <div x-show="!soIda">
+              <label class="label">Data volta (col Q)</label>
+              <input class="input" type="date" x-model="dataVolta" :min="dataIda">
+            </div>
+          </div>
+
+          <!-- Qtd pax -->
+          <div>
+            <label class="label">Qtd passageiros (col K)</label>
+            <input class="input" type="number" x-model.number="qtdPax" min="1" style="max-width:160px">
+          </div>
+          <div class="text-xs text-gray-500 italic">LOC/bilhete (col L) é preenchido na EXECUÇÃO.</div>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="step = 'P'">← Voltar</button>
+          <button class="btn btn-primary"
+                  :disabled="!contratante || !passageiros || !origem || !destino || !cia || !dataIda || (!soIda && !dataVolta) || !qtdPax"
+                  @click="step = 'R1'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- R1 — Canal -->
+      <div class="card p-6" x-show="step === 'R1'">
+        <h2 class="font-bold text-xl mb-1">Como foi comprado?</h2>
+        <p class="text-sm text-gray-500 mb-4">Passo R1 · canal de compra</p>
+        <div class="grid grid-cols-2 gap-3">
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="canal === 'rf' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="canal='rf'">
+            <div class="font-semibold">RF (Consolidadora)</div>
+            <div class="text-xs text-gray-500">AJ=RF · AK=Consolidadora · AD=INTERNAC · tem RAV</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="canal === 'site' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="canal='site'">
+            <div class="font-semibold">Site direto</div>
+            <div class="text-xs text-gray-500">AJ=nome do site · AK=Site direto · custo em AC</div>
+          </button>
+        </div>
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="step = 'R0'">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!canal" @click="step = 'R2'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- R2 — Quem paga -->
+      <div class="card p-6" x-show="step === 'R2'">
+        <h2 class="font-bold text-xl mb-1">Quem vai pagar?</h2>
+        <p class="text-sm text-gray-500 mb-4">Passo R2 · define col AI</p>
+
+        <!-- RF: Cliente, CD, Fat -->
+        <div x-show="canal === 'rf'" class="grid grid-cols-3 gap-3">
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="quemPaga === 'Cliente' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="quemPaga='Cliente'; fornecedorNome=''">
+            <div class="font-semibold">Cliente</div>
+            <div class="text-xs text-gray-500">Cartão do cliente na RF</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="quemPaga === 'CD' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="quemPaga='CD'; fornecedorNome=''">
+            <div class="font-semibold">UB · CD</div>
+            <div class="text-xs text-gray-500">Cartão Leo/Silvio</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="quemPaga === 'Fat' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="quemPaga='Fat'; fornecedorNome=''">
+            <div class="font-semibold">UB · Fat</div>
+            <div class="text-xs text-gray-500">Faturado</div>
+          </button>
+        </div>
+
+        <!-- Site: Cliente, CD, Fornecedor -->
+        <div x-show="canal === 'site'" class="space-y-3">
+          <div class="grid grid-cols-3 gap-3">
+            <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                    :class="quemPaga === 'Cliente' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                    @click="quemPaga='Cliente'; fornecedorNome=''">
+              <div class="font-semibold">Cliente</div>
+              <div class="text-xs text-gray-500">Cartão do cliente direto no site</div>
+            </button>
+            <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                    :class="quemPaga === 'CD' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                    @click="quemPaga='CD'; fornecedorNome=''">
+              <div class="font-semibold">UB · CD</div>
+              <div class="text-xs text-gray-500">Cartão Leo/Silvio no site</div>
+            </button>
+            <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                    :class="quemPaga === 'Fornecedor' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                    @click="quemPaga='Fornecedor'">
+              <div class="font-semibold">Fornecedor</div>
+              <div class="text-xs text-gray-500">Fornecedor compra, UB paga</div>
+            </button>
+          </div>
+          <div x-show="quemPaga === 'Fornecedor'" class="relative">
+            <label class="label">Nome do fornecedor</label>
+            <input class="input" x-model="fornecedorNome" @focus="mostraSugestoesForn=true" @blur="setTimeout(()=>mostraSugestoesForn=false, 200)" placeholder="Digite pra buscar...">
+            <div x-show="mostraSugestoesForn && fornecedoresFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
+              <template x-for="f in fornecedoresFiltrados()" :key="f">
+                <div class="p-2 hover:bg-purple-50 cursor-pointer text-sm" @mousedown="fornecedorNome=f; mostraSugestoesForn=false" x-text="f"></div>
+              </template>
+            </div>
+            <div x-show="mostraSugestoesForn && !fornecedoresFiltrados().length && fornecedorNome" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 p-2 text-sm">
+              <div class="text-gray-500 mb-2">Não achou "<span x-text="fornecedorNome"></span>"</div>
+              <button class="btn btn-primary w-full" @mousedown="cadastrarFornecedor()">+ Cadastrar novo fornecedor</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="step = 'R1'">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!quemPaga || (quemPaga==='Fornecedor' && !fornecedorNome)" @click="step = 'R3'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- R3 — Valores -->
+      <div class="card p-6" x-show="step === 'R3'">
+        <h2 class="font-bold text-xl mb-1">Valores</h2>
+        <p class="text-sm text-gray-500 mb-4">Passo R3</p>
+
+        <div class="space-y-3">
+          <!-- Valor cobrado (col R) -->
+          <div>
+            <label class="label">Valor cobrado do cliente (col R)</label>
+            <input class="input" type="number" x-model.number="valorCobrado" step="0.01" placeholder="0.00">
+          </div>
+
+          <!-- RF: Tarifa + RAV -->
+          <template x-if="canal === 'rf'">
+            <div class="space-y-3">
+              <div x-show="quemPaga === 'CD' || quemPaga === 'Fat'">
+                <label class="label">Tarifa (print da reserva) <span class="text-gray-400 text-xs">— sem markup</span></label>
+                <input class="input" type="number" x-model.number="tarifaRF" step="0.01" placeholder="0.00">
+                <div class="text-xs text-gray-500 mt-1">Preço da reserva. Se R &gt; tarifa, diferença vira markup.</div>
+              </div>
+              <div>
+                <label class="label">RAV agência (col AE)</label>
+                <input class="input" type="number" x-model.number="ravAgencia" step="0.01" placeholder="0.00">
+                <div class="text-xs text-gray-500 mt-1">Rodoviário/trem raramente tem incentivo — AF fica 0.</div>
+              </div>
+              <div x-show="(quemPaga === 'CD' || quemPaga === 'Fat')" class="p-3 bg-blue-50 rounded text-xs">
+                <div class="font-semibold text-sm mb-1">Markup CD/Fat (calculado)</div>
+                <div><strong>Markup (AH) = R (R$ <span x-text="fmtR$(valorCobrado||0)"></span>) − Tarifa (R$ <span x-text="fmtR$(tarifaRF||0)"></span>) = R$ <span x-text="fmtR$((valorCobrado||0) - (tarifaRF||0))"></span></strong></div>
+              </div>
+            </div>
+          </template>
+
+          <!-- SITE: custo (col AC) -->
+          <template x-if="canal === 'site'">
+            <div>
+              <label class="label">Custo no site (col AC)</label>
+              <input class="input" type="number" x-model.number="custoSite" step="0.01" placeholder="0.00">
+              <div class="text-xs text-gray-500 mt-1">O que UB efetivamente pagou no site.</div>
+            </div>
+          </template>
+
+          <!-- Resumo -->
+          <div x-show="canal === 'rf'" class="p-3 bg-gray-50 rounded text-xs">
+            <div class="font-semibold text-sm mb-1">Vai gravar na planilha:</div>
+            <div>R=<strong>R$ <span x-text="fmtR$(valorCobrado||0)"></span></strong> · AE=<strong>R$ <span x-text="fmtR$(ravAgencia||0)"></span></strong> · AF=<strong>0</strong> · AH=<strong>R$ <span x-text="fmtR$(quemPaga==='Cliente' ? 0 : ((valorCobrado||0)-(tarifaRF||0)))"></span></strong> · AD=<strong>INTERNAC</strong> · AJ=RF · AK=Consolidadora</div>
+          </div>
+          <div x-show="canal === 'site'" class="p-3 bg-gray-50 rounded text-xs">
+            <div class="font-semibold text-sm mb-1">Vai gravar na planilha:</div>
+            <div>R=<strong>R$ <span x-text="fmtR$(valorCobrado||0)"></span></strong> · AC=<strong>R$ <span x-text="fmtR$(custoSite||0)"></span></strong> · AJ=<strong x-text="cia"></strong> · AK=Site direto</div>
+          </div>
+
+          <!-- Formas de recebimento -->
+          <div x-show="quemPaga !== 'Cliente'" class="border-t pt-3 space-y-3 mt-4">
+            <div class="flex items-center justify-between">
+              <label class="label !mb-0">Forma(s) de recebimento (col Y)</label>
+              <button type="button" class="text-xs text-purple-600 hover:underline" @click="addPagamento()">+ Adicionar forma</button>
+            </div>
+            <template x-for="(p, i) in pagamentos" :key="i">
+              <div class="grid grid-cols-12 gap-2 items-center pb-2 border-b last:border-b-0">
+                <select class="input col-span-3" x-model="p.forma">
+                  <option value="Pix">Pix</option>
+                  <option value="Cartão">Cartão</option>
+                  <option value="Boleto">Boleto</option>
+                </select>
+                <input class="input col-span-3" type="number" x-model.number="p.valor" step="0.01" placeholder="Valor">
+                <template x-if="p.forma !== 'Pix'">
+                  <div class="col-span-2 flex items-center gap-1">
+                    <input class="input" type="number" x-model.number="p.parcelas" step="1" min="1" placeholder="1" style="padding:0.5rem">
+                    <span class="text-xs text-gray-500">x</span>
+                  </div>
+                </template>
+                <template x-if="p.forma === 'Pix'"><div class="col-span-2"></div></template>
+                <template x-if="p.forma === 'Cartão'">
+                  <div class="col-span-3 flex items-center gap-1 text-xs">
+                    <input class="input" type="number" x-model.number="p.taxaPct" step="0.01" placeholder="2.49" style="max-width:70px;padding:0.5rem">
+                    <span class="text-gray-500">% Z</span>
+                  </div>
+                </template>
+                <template x-if="p.forma === 'Boleto'"><input class="input col-span-3" type="date" x-model="p.vencimento"></template>
+                <template x-if="p.forma === 'Pix'"><div class="col-span-3"></div></template>
+                <button type="button" class="col-span-1 text-red-400 hover:text-red-600 text-lg" x-show="pagamentos.length > 1" @click="pagamentos.splice(i, 1)">×</button>
+              </div>
+            </template>
+            <div class="text-xs flex justify-between pt-1">
+              <span>Soma: <strong>R$ <span x-text="fmtR$(somaPagamentos())"></span></strong> / Total R: R$ <span x-text="fmtR$(valorCobrado||0)"></span></span>
+              <span x-show="Math.abs(somaPagamentos() - (valorCobrado||0)) > 0.01" class="text-red-600">⚠ não bate</span>
+              <span x-show="Math.abs(somaPagamentos() - (valorCobrado||0)) < 0.01 && (valorCobrado||0) > 0" class="text-green-600">✓ ok</span>
+            </div>
+          </div>
+
+          <div x-show="exigeCartao()" class="relative border-t pt-3 mt-3 p-3 bg-amber-50 border-amber-200 rounded text-xs text-amber-800">
+            💳 Cartão UB será perguntado na EXECUÇÃO
+          </div>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="step = 'R2'">← Voltar</button>
+          <button class="btn btn-primary" @click="finalizar()">Enviar foguete →</button>
+        </div>
+      </div>
+
+      <!-- EXECUÇÃO -->
+      <div class="card p-6" x-show="step === 'exec'">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-2xl" x-text="execDemanda && execDemanda.novaLinha['J ITEM']==='RODOVIÁRIO' ? '🚌' : '🚆'"></span>
+          <h2 class="font-bold text-xl">Executar foguete</h2>
+        </div>
+        <p class="text-sm text-gray-500 mb-4">Passo EXEC · comprar/emitir e confirmar</p>
+
+        <!-- Resumo da demanda -->
+        <template x-if="execDemanda">
+          <div class="bg-gray-50 border rounded p-3 mb-4 text-xs">
+            <div><strong>Contratante:</strong> <span x-text="execDemanda.novaLinha['E Contratante']"></span></div>
+            <div><strong>Passageiros:</strong> <span x-text="execDemanda.novaLinha['I Passageiro']"></span></div>
+            <div><strong>Trajeto:</strong> <span x-text="execDemanda.novaLinha['O Cia']"></span> · <span x-text="execDemanda.novaLinha['M Origem']"></span> → <span x-text="execDemanda.novaLinha['N Destino']"></span></div>
+            <div><strong>Datas:</strong> Ida <span x-text="execDemanda.novaLinha['P Ida']"></span><span x-show="execDemanda.novaLinha['Q Volta']"> · Volta <span x-text="execDemanda.novaLinha['Q Volta']"></span></span></div>
+            <div><strong>Valor acordado:</strong> R$ <span x-text="fmtR$(execDemanda.novaLinha['R Valor'])"></span> · <span x-text="execDemanda.novaLinha['AI Conta']"></span> · <span x-text="execDemanda.novaLinha['AK Tipo Compra']"></span></div>
+          </div>
+        </template>
+
+        <div class="space-y-3">
+          <!-- LOC/bilhete -->
+          <div>
+            <label class="label">LOC / nº bilhete (col L)</label>
+            <input class="input" x-model="execLoc" placeholder="Ex: SWUFFZN ou 010026822717 / 10000021048673">
+            <div class="text-xs text-gray-500 mt-1">Se mais de 1 trecho/bilhete, separar por "/".</div>
+          </div>
+
+          <!-- Data de emissão -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label">Data de emissão (col S)</label>
+              <input class="input" type="date" x-model="execDataEmissao" :value="execDataEmissao || hoje()">
+            </div>
+            <div>
+              <label class="label">Preço confirmado (col R) <span class="text-gray-400 text-xs">— se mudou</span></label>
+              <input class="input" type="number" x-model.number="execPrecoFinal" step="0.01">
+              <div class="text-xs text-gray-500 mt-1" x-show="execPrecoFinal !== null && execDemanda && execPrecoFinal != execDemanda.novaLinha['R Valor']">
+                ⚠ Mudou: R$ <span x-text="fmtR$(execDemanda.novaLinha['R Valor'])"></span> → R$ <span x-text="fmtR$(execPrecoFinal)"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Upload comprovante -->
+          <div>
+            <label class="label">Comprovante de emissão <span class="text-gray-400 text-xs">— opcional</span></label>
+            <div class="border-2 border-dashed rounded-lg p-4 text-center bg-gray-50" @click="$refs.execFile.click()">
+              <template x-if="!execComprovante">
+                <div class="text-sm text-gray-500">📎 Print do bilhete emitido</div>
+              </template>
+              <template x-if="execComprovante">
+                <div class="text-sm font-semibold" x-text="execComprovante.nome"></div>
+              </template>
+              <input type="file" x-ref="execFile" class="hidden" @change="execComprovante = { nome: $event.target.files[0]?.name || 'bilhete.pdf' }">
+            </div>
+          </div>
+
+          <!-- Check-in (pra rodoviário/trem?) -->
+          <div>
+            <label class="label">Será necessário fazer o check-in pro cliente? (col F)</label>
+            <div class="flex gap-2">
+              <button class="flex-1 py-2 rounded border text-sm" :class="execCheckin === 'SIM' ? 'border-purple-500 bg-purple-50 text-purple-700' : 'border-gray-300'" @click="execCheckin='SIM'">SIM</button>
+              <button class="flex-1 py-2 rounded border text-sm" :class="execCheckin === 'NÃO' ? 'border-purple-500 bg-purple-50 text-purple-700' : 'border-gray-300'" @click="execCheckin='NÃO'">NÃO</button>
+            </div>
+          </div>
+
+          <!-- Cartão UB: só agora, na EXECUÇÃO -->
+          <div x-show="exigeCartao()" class="relative border-t pt-3 mt-3">
+            <label class="label">💳 Cartão UB usado na compra <span class="text-red-500">*</span></label>
+            <input class="input" x-model="cartaoUsado" @focus="mostraSugCartao=true" @blur="setTimeout(()=>mostraSugCartao=false, 200)" placeholder="Digite pra buscar...">
+            <div x-show="mostraSugCartao && cartoesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
+              <template x-for="c in cartoesFiltrados()" :key="c">
+                <div class="p-2 hover:bg-purple-50 cursor-pointer text-sm" @mousedown="cartaoUsado=c; mostraSugCartao=false" x-text="c"></div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="step = 'fila'; execDemanda = null">← Voltar à fila</button>
+          <button class="btn btn-primary" :disabled="!execLoc || !execDataEmissao || !execCheckin || (exigeCartao() && !cartaoUsado)" @click="confirmarExecucao()">✓ Confirmar execução</button>
+        </div>
+      </div>
+
+      <!-- DONE -->
+      <div class="card p-6" x-show="step === 'done'">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="text-4xl">🚀</div>
+          <div>
+            <h2 class="font-bold text-xl">Foguete lançado</h2>
+            <p class="text-sm text-gray-500">Linha gerada na fila</p>
+          </div>
+        </div>
+        <div class="border rounded-lg overflow-hidden mb-3">
+          <div class="px-3 py-2 bg-purple-50 text-sm font-semibold">Nova linha</div>
+          <table class="linha-tbl">
+            <tbody>
+              <template x-for="[k, v] in Object.entries(novaLinha || {})" :key="k">
+                <tr>
+                  <th x-text="k"></th>
+                  <td x-text="v"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-primary" @click="novo()">+ Novo foguete</button>
+          <button class="btn btn-ghost" @click="verFila()">Ver fila</button>
+        </div>
+      </div>
+
+    </section>
+
+    <aside class="hidden lg:block" x-show="step !== 'fila'">
+      <div class="card p-4 sticky top-20">
+        <div class="text-xs text-gray-500 font-semibold uppercase mb-2">Progresso</div>
+        <ul class="space-y-1 text-xs">
+          <template x-for="s in stepsVisiveis()" :key="s.key">
+            <li class="flex items-center gap-2" :class="step === s.key ? 'text-purple-700 font-semibold' : 'text-gray-500'">
+              <span x-text="step === s.key ? '●' : '○'"></span>
+              <span x-text="s.label"></span>
+            </li>
+          </template>
+        </ul>
+      </div>
+    </aside>
+
+  </main>
+
+</div>
+
+<script>
+function app() {
+  return {
+    step: 0,
+    item: '',
+    proposta: null,
+    semProposta: false,
+
+    contratante: '',
+    passageiros: '',
+    origem: '',
+    destino: '',
+    cia: '',
+    dataIda: '',
+    dataVolta: '',
+    soIda: true,
+    loc: '',
+    qtdPax: 1,
+
+    canal: '',
+    quemPaga: '',
+    fornecedorNome: '',
+    mostraSugestoesForn: false,
+    fornecedoresCadastrados: [],
+    mostraSugContrat: false,
+    contratantesCadastrados: [],
+
+    tarifaRF: 0,
+    ravAgencia: 0,
+    custoSite: 0,
+    valorCobrado: 0,
+
+    cartaoUsado: '',
+    mostraSugCartao: false,
+    cartoesCadastrados: [],
+    pagamentos: [{ forma: 'Pix', valor: 0, taxaPct: 2.49, vencimento: '', parcelas: 1 }],
+
+    novaLinha: null,
+    fila: [],
+    filtroExecDe: '',
+    filtroExecAte: '',
+    editandoId: null,
+
+    execDemanda: null,
+    execLoc: '',
+    execDataEmissao: '',
+    execPrecoFinal: null,
+    execComprovante: null,
+    execCheckin: '',
+
+    async init() {
+      this.recarregarFila();
+      const url = new URL(window.location.href);
+      const t = url.searchParams.get('itemTipo');
+      const execId = url.searchParams.get('execId');
+      const editId = url.searchParams.get('editId');
+      if (execId || editId) {
+        const it = window.fogueteFilaGlobal.get(execId || editId);
+        if (!it) { window.location.href = 'index.html'; return; }
+        if (it.modulo !== 'rodo-trem.html') { window.fogueteFilaGlobal.abrirEm(it, execId ? 'exec' : 'edit'); return; }
+        this.item = it.params?.itemTipo || it.novaLinha?.['J ITEM'] || 'RODOVIÁRIO';
+        if (execId) this.executar(it);
+        else this.editar(it);
+      } else if (t && ['RODOVIÁRIO','OUTROS - Trem'].includes(t)) {
+        this.item = t;
+        this.step = 'P';
+      } else {
+        this.step = 'fila';
+      }
+      this.$watch('valorCobrado', (v) => {
+        if (this.pagamentos.length === 1 && this.pagamentos[0].forma === 'Pix') {
+          this.pagamentos[0].valor = v || 0;
+        }
+      });
+      try {
+        const sb = await window.esperarFogueteSb();
+        await sb.carregarListas(this);
+      } catch (e) { console.warn('[init] listas Supabase:', e); }
+    },
+
+    recarregarFila() {
+      this.fila = window.fogueteFilaGlobal.list('rodo-trem.html');
+      if (!this.filtroExecDe) this.filtroExecDe = window.fogueteFilaGlobal.hojeISO();
+      if (!this.filtroExecAte) this.filtroExecAte = window.fogueteFilaGlobal.hojeISO();
+    },
+    filaPendentes() { return (this.fila || []).filter(x => x.statusExec !== 'executado'); },
+    filaExecutadas() {
+      return (this.fila || []).filter(x => {
+        if (x.statusExec !== 'executado') return false;
+        const dt = (x.dataExec || '').slice(0,10);
+        if (this.filtroExecDe && dt < this.filtroExecDe) return false;
+        if (this.filtroExecAte && dt > this.filtroExecAte) return false;
+        return true;
+      });
+    },
+    somaLucroExec() { return this.filaExecutadas().reduce((s,x) => s + (Number(x.novaLinha?.['AS Lucro Bruto'])||0), 0); },
+    acaoEditar(d) { if (!d._meuModulo) { window.fogueteFilaGlobal.abrirEm(d, 'edit'); return; } this.editar(d); },
+    acaoExecutar(d) { if (!d._meuModulo) { window.fogueteFilaGlobal.abrirEm(d, 'exec'); return; } this.executar(d); },
+    resumoItem() {
+      const l = this.novaLinha || {};
+      return {
+        titulo: l['J ITEM'] || this.item,
+        linha1: `${l['O Cia']||''} · ${l['M Origem']||''} → ${l['N Destino']||''}`,
+        linha2: `Ida ${l['P Ida']||''}${l['Q Volta'] ? ' · Volta '+l['Q Volta'] : ''} · R$ ${this.fmtR$(l['R Valor'])} · ${l['AI Conta']||''} · ${l['AK Tipo Compra']||''}`
+      };
+    },
+
+    reset() {
+      Object.assign(this, {
+        step: 0, item: '', proposta: null, semProposta: false,
+        contratante:'', passageiros:'', origem:'', destino:'', cia:'', dataIda:'', dataVolta:'', soIda:true, loc:'', qtdPax:1,
+        canal:'', quemPaga:'', fornecedorNome:'', tarifaRF:0, ravAgencia:0, custoSite:0, valorCobrado:0, cartaoUsado:'',
+        pagamentos: [{ forma:'Pix', valor:0, taxaPct:2.49, vencimento:'', parcelas:1 }],
+        novaLinha: null, editandoId: null
+      });
+    },
+
+    novo() { window.location.href = 'index.html'; },
+    verFila() { this.recarregarFila(); this.step = 'fila'; },
+
+    itemLabel() {
+      if (!this.item) return '';
+      return this.item === 'OUTROS - Trem' ? 'TREM' : this.item;
+    },
+
+    fmtR$(v) {
+      if (v === '' || v === null || v === undefined) return '';
+      return Number(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+    },
+
+    exigeCartao() {
+      return this.canal === 'rf' && this.quemPaga === 'CD';
+    },
+    cartoesFiltrados() {
+      const q = (this.cartaoUsado||'').toLowerCase().trim();
+      if (!q) return this.cartoesCadastrados;
+      return this.cartoesCadastrados.filter(c => c.toLowerCase().includes(q));
+    },
+    cadastrarCartao() {
+      const nome = (this.cartaoUsado||'').trim();
+      if (!nome) return;
+      if (!this.cartoesCadastrados.includes(nome)) {
+        this.cartoesCadastrados = [...this.cartoesCadastrados, nome].sort();
+      }
+      this.mostraSugCartao = false;
+    },
+
+    fornecedoresFiltrados() {
+      const q = (this.fornecedorNome||'').toLowerCase().trim();
+      if (!q) return this.fornecedoresCadastrados;
+      return this.fornecedoresCadastrados.filter(f => f.toLowerCase().includes(q));
+    },
+    cadastrarFornecedor() {
+      const nome = (this.fornecedorNome||'').trim();
+      if (!nome) return;
+      if (!this.fornecedoresCadastrados.includes(nome)) {
+        this.fornecedoresCadastrados = [...this.fornecedoresCadastrados, nome].sort();
+      }
+      this.mostraSugestoesForn = false;
+    },
+
+    contratantesFiltrados() {
+      const q = (this.contratante||'').toLowerCase().trim();
+      if (!q) return this.contratantesCadastrados;
+      return this.contratantesCadastrados.filter(c => c.toLowerCase().includes(q));
+    },
+    cadastrarContratante() {
+      const nome = (this.contratante||'').trim();
+      if (!nome) return;
+      if (!this.contratantesCadastrados.includes(nome)) {
+        this.contratantesCadastrados = [...this.contratantesCadastrados, nome].sort();
+      }
+      this.mostraSugContrat = false;
+    },
+
+    addPagamento() {
+      const falta = (this.valorCobrado||0) - this.somaPagamentos();
+      this.pagamentos.push({ forma: 'Pix', valor: Math.max(0, Number(falta.toFixed(2))), taxaPct: 2.49, vencimento: '', parcelas: 1 });
+    },
+    somaPagamentos() {
+      return this.pagamentos.reduce((s,p) => s + (p.valor||0), 0);
+    },
+
+    finalizar() {
+      const ehRF = this.canal === 'rf';
+      const R = this.valorCobrado || 0;
+
+      // AH Markup
+      let markup = '';
+      if (ehRF) {
+        if (this.quemPaga === 'Cliente') markup = 0;
+        else markup = Number(((this.valorCobrado||0) - (this.tarifaRF||0)).toFixed(2));
+      }
+      // Site direto → markup vazio
+
+      const AC = ehRF ? '' : (this.custoSite || 0);
+      const AE = ehRF ? (this.ravAgencia || 0) : '';
+      const AD = ehRF ? 'INTERNAC' : '';
+      const AJ = ehRF ? 'RF' : this.cia;
+      const AK = ehRF ? 'Consolidadora' : 'Site direto';
+      const AI = this.quemPaga === 'Fornecedor' ? this.fornecedorNome : this.quemPaga;
+
+      const somaX = this.quemPaga === 'Cliente' ? 1
+        : this.pagamentos.reduce((s,p) => s + (p.parcelas||1), 0);
+      const formaY = this.quemPaga === 'Cliente' ? 'Pix'
+        : [...new Set(this.pagamentos.map(p=>p.forma))].sort().join('/');
+      const taxaZ = this.quemPaga === 'Cliente' ? 0
+        : Number(this.pagamentos.reduce((s,p) =>
+            s + (p.forma==='Cartão' ? (p.valor||0)*(p.taxaPct||0)/100 : 0), 0).toFixed(2));
+
+      this.novaLinha = {
+        'C Fechamento': new Date().toLocaleDateString('pt-BR',{month:'2-digit',year:'numeric'}),
+        'D ID Foguete': '',
+        'E Contratante': this.contratante,
+        'H Vendedor': 'Leo',
+        'I Passageiro': this.passageiros,
+        'J ITEM': this.item,
+        'K QUANT': this.qtdPax,
+        'L LOC': '(execução)',
+        'M Origem': this.origem,
+        'N Destino': this.destino,
+        'O Cia': this.cia,
+        'P Ida': this.dataIda,
+        'Q Volta': this.soIda ? '' : this.dataVolta,
+        'R Valor': R,
+        'S Data Emissão': new Date().toISOString().slice(0,10),
+        'W Em dia?': this.quemPaga === 'Cliente' ? 'ok' : 'no prazo',
+        'X Parcelas': somaX,
+        'Y Forma': formaY,
+        'Z Cartão/Comissão': taxaZ,
+        'AC Taxas/Custo': AC,
+        'AD NAC/INTERNAC': AD,
+        'AE RAV': AE,
+        'AF Incentivo': '',
+        'AH Markup': markup,
+        'AI Conta': AI,
+        'AJ Portal': AJ,
+        'AK Tipo Compra': AK,
+        'Cartão UB': ''  // pergunta só na EXECUÇÃO
+      };
+      if (this.proposta) this.novaLinha['Proposta'] = this.proposta.id;
+      window.finalizarLinhaDemanda?.(this.novaLinha, { exigeCartao: this.exigeCartao?.() });
+
+      const payload = {
+        proposta_id: this.proposta?.id || null,
+        etapa: 'demanda',
+        tipo_item: this.item || null,
+        linha: {...this.novaLinha},
+        dados_demanda: this.snapshotEstado()
+      };
+
+      const resumo = this.resumoItem();
+      if (this.editandoId) {
+        const existing = window.fogueteFilaGlobal.get(this.editandoId);
+        const dbId = existing?.dbId || null;
+        window.fogueteFilaGlobal.update(this.editandoId, { novaLinha: {...this.novaLinha}, estado: this.snapshotEstado(), ...resumo });
+        this.editandoId = null;
+        if (dbId) { payload.id = dbId; window.fogueteSb?.salvarLancamento(payload).catch(e => console.warn('[sb update]', e)); }
+      } else {
+        const item = window.fogueteFilaGlobal.add({
+          modulo: 'rodo-trem.html', params: { itemTipo: this.item }, novaLinha: {...this.novaLinha}, estado: this.snapshotEstado(), statusExec: 'pendente', dbId: null, ...resumo
+        });
+        payload.__item = item;
+        window.fogueteSb?.salvarLancamento(payload).then(row => { if (row?.id) window.fogueteFilaGlobal.update(item.id, { dbId: row.id }); }).catch(e => console.warn('[sb insert]', e));
+      }
+      this.recarregarFila();
+      this.step = 'done';
+    },
+
+    excluir(id) {
+      if (!confirm('Excluir?')) return;
+      window.fogueteFilaGlobal.remove(id);
+      this.recarregarFila();
+    },
+
+    editar(d) {
+      this.editandoId = d.id;
+      if (d.estado) Object.assign(this, d.estado);
+      this.step = 'R0';
+    },
+
+    hoje() { return new Date().toISOString().slice(0,10); },
+
+    executar(d) {
+      this.execDemanda = d;
+      if (d.estado) Object.assign(this, d.estado);
+      this.cartaoUsado = '';
+      this.execLoc = d.novaLinha['L LOC'] === '(execução)' ? '' : (d.novaLinha['L LOC'] || '');
+      this.execDataEmissao = this.hoje();
+      this.execPrecoFinal = d.novaLinha['R Valor'];
+      this.execComprovante = null;
+      this.execCheckin = '';
+      this.step = 'exec';
+    },
+
+    confirmarExecucao() {
+      if (!this.execDemanda) return;
+      const d = this.execDemanda;
+      d.novaLinha['L LOC'] = this.execLoc;
+      d.novaLinha['S Data Emissão'] = this.execDataEmissao;
+      if (this.execPrecoFinal !== null && this.execPrecoFinal !== undefined) {
+        d.novaLinha['R Valor'] = this.execPrecoFinal;
+      }
+      d.novaLinha['F Check-in'] = this.execCheckin;
+      if (this.exigeCartao()) d.novaLinha['Cartão UB'] = this.cartaoUsado;
+      if (this.execComprovante) d.novaLinha['Comprovante'] = this.execComprovante.nome;
+      window.finalizarLinhaExecucao?.(d.novaLinha);
+      d.statusExec = 'executado';
+      d.dataExec = new Date().toISOString();
+      window.fogueteFilaGlobal.update(d.id, { novaLinha: {...d.novaLinha}, statusExec: 'executado', dataExec: d.dataExec });
+      if (d.dbId) {
+        window.fogueteSb?.salvarLancamento({
+          id: d.dbId, etapa: 'execucao', linha: {...d.novaLinha},
+          dados_execucao: { loc: this.execLoc, dataEmissao: this.execDataEmissao, precoFinal: this.execPrecoFinal, checkin: this.execCheckin, comprovante: this.execComprovante?.nome, dataExec: d.dataExec }
+        }).catch(e => console.warn('[sb exec]', e));
+      }
+      this.execDemanda = null;
+      this.recarregarFila();
+      this.step = 'fila';
+    },
+
+    snapshotEstado() {
+      return {
+        item:this.item, proposta:this.proposta, semProposta:this.semProposta,
+        contratante:this.contratante, passageiros:this.passageiros, origem:this.origem, destino:this.destino,
+        cia:this.cia, dataIda:this.dataIda, dataVolta:this.dataVolta, soIda:this.soIda, loc:this.loc, qtdPax:this.qtdPax,
+        canal:this.canal, quemPaga:this.quemPaga, fornecedorNome:this.fornecedorNome,
+        tarifaRF:this.tarifaRF, ravAgencia:this.ravAgencia, custoSite:this.custoSite, valorCobrado:this.valorCobrado,
+        cartaoUsado:this.cartaoUsado,
+        pagamentos: JSON.parse(JSON.stringify(this.pagamentos))
+      };
+    },
+
+    stepsVisiveis() {
+      return [
+        {key:0, label:'Item'},
+        {key:'P', label:'Proposta'},
+        {key:'R0', label:'Dados viagem'},
+        {key:'R1', label:'Canal'},
+        {key:'R2', label:'Quem paga'},
+        {key:'R3', label:'Valores'},
+        {key:'done', label:'Lançado'}
+      ];
+    }
+  };
+}
+</script>
+
+</body>
+</html>

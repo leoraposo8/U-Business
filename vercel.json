@@ -2,7 +2,17 @@
   "rewrites": [
     { "source": "/proposta-api/gerar-proposta", "destination": "/api/gerar-proposta" },
     { "source": "/proposta-api/interpretar-print", "destination": "/api/interpretar-print" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+
+    { "source": "/", "has": [{ "type": "host", "value": "foguete.ubusiness.com.br" }], "destination": "/foguete/index.html" },
+    { "source": "/:path*", "has": [{ "type": "host", "value": "foguete.ubusiness.com.br" }], "destination": "/foguete/:path*" },
+
+    { "source": "/", "has": [{ "type": "host", "value": "foguete.ubcotacoes.com.br" }], "destination": "/foguete/index.html" },
+    { "source": "/:path*", "has": [{ "type": "host", "value": "foguete.ubcotacoes.com.br" }], "destination": "/foguete/:path*" },
+
+    { "source": "/", "has": [{ "type": "host", "value": "ubusiness.com.br" }], "destination": "/landing/index.html" },
+    { "source": "/", "has": [{ "type": "host", "value": "www.ubusiness.com.br" }], "destination": "/landing/index.html" },
+
+    { "source": "/((?!api/|foguete/|landing/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -13,6 +23,18 @@
     },
     {
       "source": "/",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/foguete/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/landing/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]

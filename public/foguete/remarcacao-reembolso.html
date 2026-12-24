@@ -1,0 +1,1539 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Foguete 🚀 — Remarcação / Reembolso</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <script src="./supabase-wait.js"></script>
+  <script type="module" src="./supabase-client.js"></script>
+<script src="./auth-gate.js" defer></script>
+  <script src="./fila-global.js"></script>
+  <script src="./calc-lucro.js"></script>
+  <style>
+    :root { --roxo:#5B2D8E; --magenta:#C0186A; }
+    body { background:#F7F5FA; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+    input[type=number] { -moz-appearance:textfield; appearance:textfield; }
+    .btn { display:inline-flex; align-items:center; gap:.5rem; padding:.5rem 1rem; border-radius:.5rem; font-weight:500; font-size:.875rem; transition:all .15s; cursor:pointer; border:none; }
+    .btn:disabled { opacity:.4; cursor:not-allowed; }
+    .btn-primary { background:var(--roxo); color:#fff; }
+    .btn-primary:hover:not(:disabled) { background:#4a2473; }
+    .btn-ghost { background:#fff; color:#374151; border:1px solid #e5e7eb; }
+    .btn-ghost:hover:not(:disabled) { background:#f9fafb; }
+    .btn-remarc { background:#2563eb; color:#fff; }
+    .btn-reemb { background:#dc2626; color:#fff; }
+    .chip { display:inline-flex; align-items:center; gap:.25rem; padding:.125rem .5rem; border-radius:.25rem; font-size:.75rem; font-weight:500; }
+    .label { display:block; font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:#6b7280; margin-bottom:.25rem; }
+    .input { width:100%; padding:.5rem .75rem; border:1px solid #d1d5db; border-radius:.5rem; font-size:.875rem; outline:none; background:#fff; }
+    .input:focus { border-color:#9333ea; box-shadow:0 0 0 3px #e9d5ff; }
+    .input:disabled { background:#f3f4f6; cursor:not-allowed; }
+    .card { background:#fff; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .step-bar { background:#fff; }
+    .step-dot { width:1.5rem; height:1.5rem; border-radius:9999px; display:flex; align-items:center; justify-content:center; font-size:.7rem; font-weight:700; flex-shrink:0; }
+    .step-done { background:var(--roxo); color:#fff; }
+    .step-current { background:var(--magenta); color:#fff; box-shadow:0 0 0 3px #fbd0e0; }
+    .step-pending { background:#e5e7eb; color:#6b7280; }
+    .strike { text-decoration: line-through; color:#dc2626; }
+    .highlight-yellow { background:#fef3c7; }
+    table.linha-tbl { font-size:.75rem; width:100%; }
+    table.linha-tbl th { text-align:left; padding:.25rem .5rem; background:#faf5ff; color:#6b7280; font-weight:600; text-transform:uppercase; font-size:.65rem; }
+    table.linha-tbl td { padding:.25rem .5rem; border-top:1px solid #f3f4f6; }
+    .pill-remarc { background:#dbeafe; color:#1e40af; }
+    .pill-reemb { background:#fee2e2; color:#991b1b; }
+  </style>
+</head>
+<body>
+<div x-data="fluxoRE()" x-init="init()" class="min-h-screen">
+
+  <!-- Header -->
+  <header class="step-bar border-b border-gray-200 sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full flex items-center justify-center text-white text-xl" style="background:linear-gradient(135deg,var(--roxo),var(--magenta))">🚀</div>
+        <div>
+          <h1 class="font-bold text-lg leading-none" style="color:var(--roxo)">Foguete · Remarcação / Reembolso</h1>
+          <p class="text-xs text-gray-500">U Business · demo v6</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="index.html" class="btn btn-ghost">← Nova emissão</a>
+        <button class="btn btn-ghost" @click="verFila()">📋 Fila (<span x-text="filaPendentes().length"></span>)</button>
+        <button class="btn btn-ghost" @click="reset()">↺ Reiniciar</button>
+        <button class="btn btn-primary" @click="debug = !debug" x-text="debug ? 'Esconder debug' : 'Ver debug'"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Coluna principal -->
+    <section class="lg:col-span-2 space-y-4">
+
+      <!-- Passo 0.5 — Proposta/Combinado -->
+      <div class="card p-6" x-show="step === 'P'">
+        <h2 class="font-bold text-xl mb-1">Proposta / Combinado</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo 0.5 · print da conversa com o cliente ("pode remarcar pra 25/12 por R$ X")</p>
+
+        <div class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center mb-4 cursor-pointer hover:border-purple-400"
+             @click="proposta = { nome: 'combinado_cliente.pdf', id: 'PROP-' + Date.now() }">
+          <div class="text-4xl mb-2">📎</div>
+          <div class="font-medium text-sm" x-show="!proposta">Arraste / clique / Ctrl+V — print do combinado</div>
+          <div class="font-medium text-sm text-green-600" x-show="proposta">✓ <span x-text="proposta.nome"></span></div>
+        </div>
+
+        <label class="flex items-center gap-2 text-sm text-gray-600">
+          <input type="checkbox" x-model="semProposta" @change="if (semProposta) proposta = null">
+          Sem proposta — só conversa verbal
+        </label>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="next()">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- Passo R0 — LOC original -->
+      <div class="card p-6" x-show="step === 'R0'">
+        <h2 class="font-bold text-xl mb-1">LOC da emissão original</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo R0 · informe o LOC pra buscar a linha</p>
+
+        <label class="label">LOC original</label>
+        <div class="flex gap-2 mb-4">
+          <input class="input uppercase" x-model="locBusca" @input="locBusca = locBusca.toUpperCase()" placeholder="ABCDEF" maxlength="20">
+          <button class="btn btn-primary" @click="buscarLoc()">🔍 Buscar</button>
+        </div>
+
+        <div x-show="linhasEncontradas.length === 0 && buscouUmaVez" class="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-800">
+          Nenhuma linha encontrada com esse LOC.
+        </div>
+
+        <div x-show="linhasEncontradas.length > 0" class="space-y-2">
+          <div class="text-xs text-gray-500 font-semibold uppercase">Linhas encontradas:</div>
+          <template x-for="linha in linhasEncontradas" :key="linha.id">
+            <div class="border rounded-lg p-3 cursor-pointer hover:border-purple-400"
+                 :class="linhaOriginal && linhaOriginal.id === linha.id ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                 @click="linhaOriginal = linha">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="font-semibold text-sm" x-text="linha['J ITEM'] + ' · ' + linha['L LOC']"></div>
+                  <div class="text-xs text-gray-600" x-text="linha['I Passageiro'] + ' · ' + linha['O Cia'] + ' ' + linha['M Origem'] + '→' + linha['N Destino']"></div>
+                  <div class="text-xs text-gray-500 mt-1">
+                    <span x-text="'Ida ' + fmtData(linha['P Ida'])"></span>
+                    <span x-show="linha['Q Volta']" x-text="' · Volta ' + fmtData(linha['Q Volta'])"></span>
+                    · R$ <span x-text="fmtR$(linha['R Valor'])"></span>
+                    · <span x-text="linha['AI Conta'] + ' · ' + linha['AD NAC/INTERNAC']"></span>
+                  </div>
+                </div>
+                <div x-show="linhaOriginal && linhaOriginal.id === linha.id" class="text-purple-600 text-xl">✓</div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!linhaOriginal" @click="aposR0()">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- Passo R0.1 — Escopo (se >1 pax) -->
+      <div class="card p-6" x-show="step === 'R0.1'">
+        <h2 class="font-bold text-xl mb-1">Escopo da ação</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo R0.1 · pra quais passageiros?</p>
+
+        <div class="mb-4 p-3 bg-gray-50 rounded">
+          <div class="text-xs text-gray-500 uppercase">Passageiros da linha original</div>
+          <div class="font-semibold" x-text="linhaOriginal ? linhaOriginal['I Passageiro'] : ''"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="escopoPax === 'todos' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="escopoPax = 'todos'">
+            <div class="font-semibold">Todos</div>
+            <div class="text-xs text-gray-500">Ação aplica em todo o LOC</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="escopoPax === 'alguns' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="escopoPax = 'alguns'">
+            <div class="font-semibold">Alguns (split)</div>
+            <div class="text-xs text-gray-500">Só alguns pax — gera LOC novo</div>
+          </button>
+        </div>
+
+        <div x-show="escopoPax === 'alguns'" class="border-t pt-4 space-y-3">
+          <label class="label">Selecione os pax</label>
+          <template x-for="(pax, idx) in paxList" :key="idx">
+            <label class="flex items-center gap-2 p-2 border rounded hover:bg-gray-50">
+              <input type="checkbox" :value="pax" x-model="paxSelecionados" class="w-4 h-4">
+              <span class="text-sm" x-text="pax"></span>
+            </label>
+          </template>
+
+          <div>
+            <label class="label">Novo LOC gerado pelo split</label>
+            <input class="input uppercase" x-model="novoLocSplit" @input="novoLocSplit = novoLocSplit.toUpperCase()" placeholder="GHIJKL">
+            <div class="text-xs text-gray-500 mt-1">Col L vai ficar: <code x-text="(locBusca || '???') + ' / ' + (novoLocSplit || '???')"></code></div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary"
+                  :disabled="!escopoPax || (escopoPax === 'alguns' && (paxSelecionados.length === 0 || !novoLocSplit))"
+                  @click="aposR01()">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- ========== FLUXO REMARCAÇÃO ========== -->
+
+      <!-- RQP — Quem paga (só se Consolidadora) -->
+      <div class="card p-6" x-show="step === 'RQP'">
+        <h2 class="font-bold text-xl mb-1">Quem vai pagar a remarcação?</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo R · forma de recebimento (linha original foi RF Consolidadora)</p>
+
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="quemPaga === 'Cliente' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="quemPaga = 'Cliente'">
+            <div class="font-semibold">Cliente</div>
+            <div class="text-xs text-gray-500">Cartão do cliente na RF</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="quemPaga === 'CD' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="quemPaga = 'CD'">
+            <div class="font-semibold">UB · CD</div>
+            <div class="text-xs text-gray-500">Cartão Leo/Silvio</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="quemPaga === 'Fat' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="quemPaga = 'Fat'">
+            <div class="font-semibold">UB · Fat</div>
+            <div class="text-xs text-gray-500">Faturado</div>
+          </button>
+        </div>
+
+        <div class="text-xs text-gray-500 border-t pt-3">
+          <strong>Herdado da linha original:</strong> <span x-text="linhaOriginal && linhaOriginal['AI Conta']"></span>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!quemPaga" @click="step = 'R1'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- R1 — Custos (sempre detalhado) -->
+      <div class="card p-6" x-show="step === 'R1'">
+        <h2 class="font-bold text-xl mb-1">Custos da remarcação</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo R1 · detalhe os componentes (necessário pra calcular o lucro corretamente)</p>
+
+        <div class="space-y-3 mb-3">
+          <!-- Câmbio (nacional = 1) -->
+          <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <label class="label">Câmbio <span class="text-gray-500 font-normal normal-case">— multiplica multa, RAV, RC/milheiro e dif. tarifa. Para nacional, deixe <b>1,00</b>.</span></label>
+            <input class="input" type="number" x-model.number="det.cambio" placeholder="1.00" step="0.0001" style="max-width:150px">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label">Multa da cia <span class="text-gray-400 normal-case" x-show="(det.cambio||1) !== 1">(moeda estrangeira)</span></label>
+              <input class="input" type="number" x-model.number="det.multaCia" placeholder="0.00" step="0.01">
+              <div class="text-xs text-gray-500 mt-1" x-show="(det.cambio||1) !== 1">= R$ <b x-text="fmtR$((det.multaCia||0) * (det.cambio||1))"></b></div>
+            </div>
+            <div>
+              <label class="label">RAV agência <span class="text-gray-400 normal-case" x-show="(det.cambio||1) !== 1">(moeda estrangeira)</span></label>
+              <input class="input" type="number" x-model.number="det.ravAgencia" placeholder="0.00" step="0.01">
+              <div class="mt-1 p-1.5 bg-gray-100 rounded text-xs">
+                <span class="text-gray-500">RAV em R$:</span> <b class="text-gray-800">R$ <span x-text="fmtR$((det.ravAgencia||0) * (det.cambio||1))"></span></b>
+              </div>
+            </div>
+            <div>
+              <label class="label" x-text="(linhaOriginal && linhaOriginal['AK Tipo Compra'] === 'Milhas' ? 'Taxa milheiro' : 'RC') + ((det.cambio||1) !== 1 ? ' (moeda estrangeira)' : '')"></label>
+              <input class="input" type="number" x-model.number="det.taxaMilheiroOuRC" placeholder="0.00" step="0.01">
+              <div class="text-xs text-gray-500 mt-1" x-show="(det.cambio||1) !== 1">= R$ <b x-text="fmtR$((det.taxaMilheiroOuRC||0) * (det.cambio||1))"></b></div>
+            </div>
+            <div>
+              <label class="label">Diferença de tarifa <span class="text-gray-400 normal-case" x-show="(det.cambio||1) !== 1">(moeda estrangeira)</span></label>
+              <input class="input" type="number" x-model.number="det.difTarifa" placeholder="0.00" step="0.01">
+              <div class="text-xs text-gray-500 mt-1" x-show="(det.cambio||1) !== 1">= R$ <b x-text="fmtR$((det.difTarifa||0) * (det.cambio||1))"></b></div>
+            </div>
+          </div>
+          <div class="text-xs text-gray-600 pt-1 border-t">
+            Soma (R$): Multa (<span x-text="fmtR$((det.multaCia||0)*(det.cambio||1))"></span>) + RAV (<span x-text="fmtR$((det.ravAgencia||0)*(det.cambio||1))"></span>) + <span x-text="linhaOriginal && linhaOriginal['AK Tipo Compra'] === 'Milhas' ? 'Milheiro' : 'RC'"></span> (<span x-text="fmtR$((det.taxaMilheiroOuRC||0)*(det.cambio||1))"></span>) + Dif (<span x-text="fmtR$((det.difTarifa||0)*(det.cambio||1))"></span>)
+          </div>
+          <div class="text-xs text-gray-500">Se for cortesia (sem custo), deixa tudo em 0.</div>
+        </div>
+
+        <div class="mt-4 p-3 bg-gray-50 rounded text-sm">
+          <strong>Soma dos componentes (custo total):</strong> R$ <span class="font-bold" x-text="fmtR$(totalRemarc())"></span>
+        </div>
+
+        <!-- Valor cobrado do cliente (só CD/Fat — Cliente não tem markup, R = soma) -->
+        <div class="mt-4" x-show="quemPaga === 'CD' || quemPaga === 'Fat'">
+          <label class="label">Valor cobrado do cliente (col R)</label>
+          <input class="input" type="number" x-model.number="valorCobrado" placeholder="0.00" step="0.01">
+          <div class="text-xs text-gray-500 mt-1">UB pode cobrar acima/abaixo do custo — a diferença é o markup.</div>
+        </div>
+        <div class="mt-4 p-3 bg-purple-50 rounded text-sm" x-show="quemPaga === 'Cliente'">
+          <strong>R (col R) = soma dos componentes:</strong> R$ <span class="font-bold" x-text="fmtR$(totalRemarc())"></span>
+          <div class="text-xs text-gray-600 mt-1">Cartão do cliente na RF — não existe markup, o cliente paga exatamente o custo.</div>
+        </div>
+
+        <!-- Incentivo -->
+        <div class="mt-4">
+          <label class="label">Incentivo % <span class="text-gray-400">(sobre a diferença de tarifa)</span></label>
+          <div class="flex items-center gap-2">
+            <input class="input" type="number" x-model.number="incentivoPct" step="0.1" placeholder="0" style="max-width:120px">
+            <span class="text-sm text-gray-600">% → R$ <strong x-text="fmtR$(diferencaTarifa() * (incentivoPct||0) / 100)"></strong></span>
+          </div>
+          <div class="text-xs text-gray-500 mt-1">Base = diferença tarifária (R$ <span x-text="fmtR$(diferencaTarifa())"></span>). Se não houve diferença, incentivo = 0.</div>
+        </div>
+
+        <!-- Markup CD/Fat (auto) -->
+        <div x-show="quemPaga === 'CD' || quemPaga === 'Fat'" class="mt-4 p-3 bg-blue-50 rounded text-xs">
+          <div class="font-semibold mb-1 text-sm">Markup CD/Fat (calculado)</div>
+          <div class="text-gray-700">
+            Cartão fatura RF = soma dos componentes (RF cobra cheio e devolve RAV depois) = <strong>R$ <span x-text="fmtR$(custoRFCalc())"></span></strong>
+          </div>
+          <div class="text-purple-700 mt-1">
+            <strong>Markup (AH) = R (R$ <span x-text="fmtR$(valorCobrado||0)"></span>) − Cartão fatura = R$ <span x-text="fmtR$((valorCobrado||0) - custoRFCalc())"></span></strong>
+          </div>
+        </div>
+
+        <!-- Formas de recebimento (X/Y/Z) — só CD/Fat (Cliente já paga via RF) -->
+        <div x-show="quemPaga === 'CD' || quemPaga === 'Fat'" class="mt-4 border-t pt-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="label !mb-0">Forma(s) de recebimento (col Y)</label>
+            <button type="button" class="text-xs text-purple-600 hover:underline" @click="addPagamento()">+ Adicionar forma</button>
+          </div>
+          <template x-for="(p, i) in pagamentos" :key="i">
+            <div class="grid grid-cols-12 gap-2 items-center pb-2 border-b last:border-b-0">
+              <select class="input col-span-3" x-model="p.forma">
+                <option value="Pix">Pix</option>
+                <option value="Cartão">Cartão</option>
+                <option value="Boleto">Boleto</option>
+              </select>
+              <input class="input col-span-3" type="number" x-model.number="p.valor" step="0.01" placeholder="Valor">
+              <template x-if="p.forma !== 'Pix'">
+                <div class="col-span-2 flex items-center gap-1">
+                  <input class="input" type="number" x-model.number="p.parcelas" step="1" min="1" placeholder="1" style="padding:0.5rem">
+                  <span class="text-xs text-gray-500">x</span>
+                </div>
+              </template>
+              <template x-if="p.forma === 'Pix'"><div class="col-span-2"></div></template>
+              <template x-if="p.forma === 'Cartão'">
+                <div class="col-span-3 flex items-center gap-1 text-xs">
+                  <input class="input" type="number" x-model.number="p.taxaPct" step="0.01" placeholder="2.49" style="max-width:70px;padding:0.5rem">
+                  <span class="text-gray-500">% Z</span>
+                </div>
+              </template>
+              <template x-if="p.forma === 'Boleto'"><input class="input col-span-3" type="date" x-model="p.vencimento"></template>
+              <template x-if="p.forma === 'Pix'"><div class="col-span-3"></div></template>
+              <button type="button" class="col-span-1 text-red-400 hover:text-red-600 text-lg" x-show="pagamentos.length > 1" @click="pagamentos.splice(i, 1)">×</button>
+            </div>
+          </template>
+          <div class="text-xs flex justify-between">
+            <span>Soma: <strong>R$ <span x-text="fmtR$(somaPagamentos())"></span></strong> / Total R: R$ <span x-text="fmtR$(valorCobrado||0)"></span></span>
+            <span x-show="Math.abs(somaPagamentos() - (valorCobrado||0)) > 0.01" class="text-red-600">⚠ não bate</span>
+            <span x-show="Math.abs(somaPagamentos() - (valorCobrado||0)) < 0.01 && (valorCobrado||0) > 0" class="text-green-600">✓ ok</span>
+          </div>
+        </div>
+
+        <div x-show="exigeCartao()" class="relative mt-4 border-t pt-3 p-3 bg-amber-50 border-amber-200 rounded text-xs text-amber-800">
+          💳 Cartão UB será perguntado na EXECUÇÃO
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary" @click="step = 'R2'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- R2 — Novos dados da viagem -->
+      <div class="card p-6" x-show="step === 'R2'">
+        <h2 class="font-bold text-xl mb-1">O que mudou na viagem?</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo R2 · atualize só o que mudou</p>
+
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="label">Origem <span class="text-gray-400 text-xs" x-text="'(era ' + (linhaOriginal['M Origem']||'') + ')'"></span></label>
+            <input class="input uppercase" x-model="novo.origem" :placeholder="linhaOriginal['M Origem']">
+          </div>
+          <div>
+            <label class="label">Destino <span class="text-gray-400 text-xs" x-text="'(era ' + (linhaOriginal['N Destino']||'') + ')'"></span></label>
+            <input class="input uppercase" x-model="novo.destino" :placeholder="linhaOriginal['N Destino']">
+          </div>
+          <div>
+            <label class="label">Nova ida <span class="text-gray-400 text-xs" x-text="'(era ' + fmtData(linhaOriginal['P Ida']) + ')'"></span></label>
+            <input class="input" type="date" x-model="novo.ida">
+          </div>
+          <div>
+            <label class="label">Nova volta <span class="text-gray-400 text-xs" x-text="linhaOriginal['Q Volta'] ? '(era ' + fmtData(linhaOriginal['Q Volta']) + ')' : '(era sem volta)'"></span></label>
+            <input class="input" type="date" x-model="novo.volta">
+          </div>
+        </div>
+
+        <div class="text-xs text-gray-500 mt-2">
+          O LOC fica igual (ou já foi tratado no R0.1 se houve split). Campos vazios = sem mudança.
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary" @click="finalizarRemarc()">Enviar foguete →</button>
+        </div>
+      </div>
+
+      <!-- ========== FLUXO REEMBOLSO ========== -->
+
+      <!-- E1 — cenário detectado -->
+      <div class="card p-6" x-show="step === 'E1'">
+        <h2 class="font-bold text-xl mb-1">Detalhes do reembolso</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo E1 · cenário detectado automaticamente</p>
+
+        <div class="p-3 rounded-lg bg-gray-50 border border-gray-200 mb-4">
+          <div class="text-xs text-gray-500 uppercase font-semibold">Cenário</div>
+          <div class="font-bold text-sm" x-text="cenarioReembolso()"></div>
+          <div class="text-xs text-gray-600 mt-1" x-text="cenarioDescricao()"></div>
+        </div>
+
+        <!-- Multa cia: modo de processamento (vale pra TODOS os cenários) -->
+        <div class="p-3 bg-blue-50 border border-blue-200 rounded-lg mb-3">
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" x-model="multaAbatida" class="mt-0.5">
+            <div class="text-sm">
+              <div class="font-semibold">Multa da cia descontada das taxas/pagamento</div>
+              <div class="text-xs text-gray-600 mt-0.5" x-show="multaAbatida">
+                Cia devolve <b>taxas − multa</b> de uma vez → 1 crédito na fatura do cartão UB.
+              </div>
+              <div class="text-xs text-gray-600 mt-0.5" x-show="!multaAbatida">
+                UB paga a multa (débito) e depois recebe as taxas integrais (crédito) → 2 lançamentos no controle da fatura.
+              </div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Câmbio (só pra cenários Consolidadora) -->
+        <template x-if="cenarioReembolso() === 'RF Cartão Cliente' || cenarioReembolso() === 'RF CD/Fat'">
+          <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg mb-3">
+            <label class="label">Câmbio <span class="text-gray-500 font-normal normal-case">— multiplica multa, RC/taxas. Para nacional, deixe <b>1,00</b>.</span></label>
+            <input class="input" type="number" x-model.number="det.cambio" placeholder="1.00" step="0.0001" style="max-width:150px">
+          </div>
+        </template>
+
+        <!-- RF Cartão Cliente -->
+        <template x-if="cenarioReembolso() === 'RF Cartão Cliente'">
+          <div class="space-y-3">
+            <div x-show="rcOriginal() > 0" class="p-2 bg-yellow-50 border border-yellow-200 rounded text-xs">
+              <strong>RC original = R$ <span x-text="fmtR$(rcOriginal())"></span></strong> → normalmente retido pela RF; preencha abaixo só se houve nova cobrança.
+            </div>
+            <div>
+              <label class="label">RC cobrado no reembolso <span class="text-gray-400 normal-case" x-show="(det.cambio||1) !== 1">(moeda estrangeira)</span></label>
+              <input class="input" type="number" x-model.number="rcCancel" placeholder="0.00">
+              <div class="text-xs text-gray-500 mt-1" x-show="(det.cambio||1) !== 1">= R$ <b x-text="fmtR$((rcCancel||0) * (det.cambio||1))"></b></div>
+              <div class="text-xs text-gray-500 mt-1" x-show="(det.cambio||1) === 1">Sugestão: 20 USD × <span x-text="paxCount()"></span> pax × cotação (5.5) = R$ <span x-text="fmtR$(20 * paxCount() * 5.5)"></span>. Se original já tinha RC retido, deixa 0.</div>
+            </div>
+            <div>
+              <label class="label">Multa da cia <span class="text-gray-400 normal-case" x-show="(det.cambio||1) !== 1">(moeda estrangeira)</span></label>
+              <input class="input" type="number" x-model.number="multaCia" placeholder="0.00">
+              <div class="text-xs text-gray-500 mt-1" x-show="(det.cambio||1) !== 1">= R$ <b x-text="fmtR$((multaCia||0) * (det.cambio||1))"></b></div>
+            </div>
+            <div>
+              <label class="label">Devolver RAV?</label>
+              <div class="flex gap-2 mt-1">
+                <button class="btn" :class="devolverRAV === 'nao' ? 'btn-primary' : 'btn-ghost'" @click="devolverRAV = 'nao'; pctRAV = 0">Não (padrão)</button>
+                <button class="btn" :class="devolverRAV === 'sim' ? 'btn-primary' : 'btn-ghost'" @click="devolverRAV = 'sim'">Sim</button>
+              </div>
+              <div x-show="devolverRAV === 'sim'" class="mt-2">
+                <label class="label">% devolvido</label>
+                <input class="input" type="number" x-model.number="pctRAV" placeholder="50">
+              </div>
+            </div>
+            <div class="mt-4 p-3 bg-red-50 rounded">
+              <div class="text-sm font-semibold text-red-900 mb-1">Reembolso ao cliente (col R):</div>
+              <div class="text-2xl font-bold text-red-700">R$ <span x-text="fmtR$(calcReembolsoClienteRF())"></span></div>
+              <div class="text-xs text-gray-600 mt-1">
+                = −(R$ <span x-text="fmtR$(linhaOriginal['R Valor'])"></span> − multa <span x-text="fmtR$(multaCiaReais())"></span> − RC <span x-text="fmtR$(rcCancelEfetivo())"></span> − RAV retida <span x-text="fmtR$(ravRetida())"></span>)
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- RF CD/Fat -->
+        <template x-if="cenarioReembolso() === 'RF CD/Fat'">
+          <div class="space-y-3">
+            <div>
+              <label class="label">Valor do reembolso passado ao cliente (R$, positivo)</label>
+              <input class="input" type="number" x-model.number="valorAoCliente" placeholder="0.00">
+              <div class="text-xs text-gray-500 mt-1">Grava negativo na col R (o que UB devolveu ao cliente)</div>
+            </div>
+            <div>
+              <label class="label">Valor que a cia devolveu pra UB (R$, positivo)</label>
+              <input class="input" type="number" x-model.number="custoRFDevolvido" placeholder="0.00">
+              <div class="text-xs text-gray-500 mt-1">Já descontadas multa cia + RC retido pela RF — é o que caiu na fatura da UB como estorno.</div>
+            </div>
+            <div>
+              <label class="label">Devolver RAV?</label>
+              <div class="flex gap-2 mt-1">
+                <button class="btn" :class="devolverRAV === 'nao' ? 'btn-primary' : 'btn-ghost'" @click="devolverRAV = 'nao'; pctRAV = 0">Não (padrão)</button>
+                <button class="btn" :class="devolverRAV === 'sim' ? 'btn-primary' : 'btn-ghost'" @click="devolverRAV = 'sim'">Sim</button>
+              </div>
+              <div x-show="devolverRAV === 'sim'" class="mt-2">
+                <label class="label">% devolvido</label>
+                <input class="input" type="number" x-model.number="pctRAV" placeholder="50">
+              </div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              <div class="p-3 bg-red-50 rounded">
+                <div class="text-xs font-semibold text-red-900">R (col R):</div>
+                <div class="text-lg font-bold text-red-700">R$ <span x-text="fmtR$(-(valorAoCliente||0))"></span></div>
+              </div>
+              <div class="p-3 bg-blue-50 rounded">
+                <div class="text-xs font-semibold text-blue-900">Markup (AH):</div>
+                <div class="text-lg font-bold text-blue-700">R$ <span x-text="fmtR$((custoRFDevolvido||0) - (valorAoCliente||0))"></span></div>
+                <div class="text-xs text-gray-600 mt-1">cia devolveu − passado ao cliente</div>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- Milhas Mútuo -->
+        <template x-if="cenarioReembolso() === 'Milhas Mútuo'">
+          <div class="space-y-3">
+            <div class="p-2 bg-gray-50 rounded text-xs">
+              <strong>Milhas:</strong> AH sempre = 0 (sem markup). Milhas voltam pra conta <span x-text="linhaOriginal['AI Conta']"></span>.
+            </div>
+            <div>
+              <label class="label">Valor do reembolso ao cliente (R$, positivo)</label>
+              <input class="input" type="number" x-model.number="valorAoCliente" placeholder="0.00">
+            </div>
+            <div>
+              <label class="label">Multa da cia (R$)</label>
+              <input class="input" type="number" x-model.number="multaCia" placeholder="0.00">
+              <div class="text-xs text-gray-500 mt-1">Se a cia reteve algo das taxas</div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              <div class="p-3 bg-red-50 rounded">
+                <div class="text-xs font-semibold">R:</div>
+                <div class="text-lg font-bold text-red-700">R$ <span x-text="fmtR$(-(valorAoCliente||0))"></span></div>
+              </div>
+              <div class="p-3 bg-purple-50 rounded">
+                <div class="text-xs font-semibold">Col AA (milhas):</div>
+                <div class="text-lg font-bold text-purple-700" x-text="'−' + (linhaOriginal['AA Milhas']||0)"></div>
+              </div>
+            </div>
+            <div class="p-3 bg-yellow-50 rounded text-xs">
+              <strong>Col AC (taxas):</strong> multa cia (+<span x-text="fmtR$(multaCia||0)"></span>) − AC original (<span x-text="fmtR$(linhaOriginal['AC Taxas']||0)"></span>) = <strong>R$ <span x-text="fmtR$((multaCia||0) - (linhaOriginal['AC Taxas']||0))"></span></strong>
+            </div>
+          </div>
+        </template>
+
+        <!-- Milhas Fornecedor -->
+        <template x-if="cenarioReembolso() === 'Milhas Fornecedor'">
+          <div class="space-y-3">
+            <div class="p-2 bg-gray-50 rounded text-xs">
+              <strong>Milheiro:</strong> <span x-text="linhaOriginal['AI Conta']"></span> · Milhas voltam pra conta do milheiro.
+            </div>
+            <div>
+              <label class="label">Valor do reembolso ao cliente (R$, positivo)</label>
+              <input class="input" type="number" x-model.number="valorAoCliente" placeholder="0.00">
+            </div>
+            <div>
+              <label class="label">Multa da cia (R$)</label>
+              <input class="input" type="number" x-model.number="multaCia" placeholder="0.00">
+            </div>
+            <div>
+              <label class="label">Multa/taxa do fornecedor (R$)</label>
+              <input class="input" type="number" x-model.number="taxaFornecedor" placeholder="0.00">
+              <div class="text-xs text-gray-500 mt-1">Milheiro geralmente cobra pra cancelar</div>
+            </div>
+            <div class="p-3 bg-yellow-50 rounded text-xs">
+              <strong>Col AC:</strong> multa cia (+<span x-text="fmtR$(multaCia||0)"></span>) + fornecedor (+<span x-text="fmtR$(taxaFornecedor||0)"></span>) − AC original (<span x-text="fmtR$(linhaOriginal['AC Taxas']||0)"></span>) = <strong>R$ <span x-text="fmtR$((multaCia||0)+(taxaFornecedor||0)-(linhaOriginal['AC Taxas']||0))"></span></strong>
+            </div>
+          </div>
+        </template>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary" @click="aposE1()">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- E4 — Forma de devolução -->
+      <div class="card p-6" x-show="step === 'E4'">
+        <h2 class="font-bold text-xl mb-1">Como o cliente vai receber?</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo E4 · forma de devolução</p>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="formaDevolucao === 'estorno' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="formaDevolucao = 'estorno'"
+                  :disabled="cenarioReembolso() !== 'RF Cartão Cliente'">
+            <div class="font-semibold">Estorno / NC no cartão</div>
+            <div class="text-xs text-gray-500">Só pra cartão do cliente</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="formaDevolucao === 'pix' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="formaDevolucao = 'pix'">
+            <div class="font-semibold">Pix</div>
+            <div class="text-xs text-gray-500">UB envia Pix pro cliente</div>
+          </button>
+          <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                  :class="formaDevolucao === 'credito' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="formaDevolucao = 'credito'">
+            <div class="font-semibold">Crédito pra outra viagem</div>
+            <div class="text-xs text-gray-500">Sem devolução em dinheiro</div>
+          </button>
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="prev()">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!formaDevolucao" @click="finalizarReemb()">Enviar foguete →</button>
+        </div>
+      </div>
+
+      <!-- DONE — resultado -->
+      <div class="card p-6" x-show="step === 'done'">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="text-4xl">🚀</div>
+          <div>
+            <h2 class="font-bold text-xl" x-text="item === 'REMARCAÇÃO' ? 'Remarcação lançada' : 'Reembolso lançado'"></h2>
+            <p class="text-sm text-gray-500">Linha(s) gerada(s) na planilha</p>
+          </div>
+        </div>
+
+        <!-- Nova linha -->
+        <div class="border rounded-lg overflow-hidden mb-3">
+          <div class="px-3 py-2 bg-purple-50 text-sm font-semibold flex items-center justify-between">
+            <span>Nova linha (ITEM = <span x-text="item"></span>)</span>
+            <span class="chip" :class="item === 'REMARCAÇÃO' ? 'pill-remarc' : 'pill-reemb'" x-text="item"></span>
+          </div>
+          <table class="linha-tbl">
+            <tbody>
+              <template x-for="[k, v] in Object.entries(novaLinha || {})" :key="k">
+                <tr>
+                  <th class="w-48" x-text="k"></th>
+                  <td x-text="v"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Linha extra (estorno incentivo) -->
+        <div x-show="linhaEstorno" class="border rounded-lg overflow-hidden mb-3">
+          <div class="px-3 py-2 bg-orange-50 text-sm font-semibold">Linha automática — Estorno de incentivo</div>
+          <table class="linha-tbl">
+            <tbody>
+              <template x-for="[k, v] in Object.entries(linhaEstorno || {})" :key="k">
+                <tr>
+                  <th class="w-48" x-text="k"></th>
+                  <td x-text="v"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Marcação visual na linha original -->
+        <div x-show="item === 'REMARCAÇÃO' && linhaOriginal" class="border rounded-lg overflow-hidden mb-3">
+          <div class="px-3 py-2 bg-yellow-50 text-sm font-semibold">Linha original — campos tachados do que mudou</div>
+          <div class="p-3 text-xs">
+            <div><strong>LOC:</strong> <span x-text="linhaOriginal['L LOC']"></span></div>
+            <div><strong>Passageiro:</strong> <span x-text="linhaOriginal['I Passageiro']"></span></div>
+            <div><strong>Rota:</strong>
+              <span :class="novo.origem && novo.origem !== linhaOriginal['M Origem'] ? 'strike' : ''" x-text="linhaOriginal['M Origem']"></span>
+              →
+              <span :class="novo.destino && novo.destino !== linhaOriginal['N Destino'] ? 'strike' : ''" x-text="linhaOriginal['N Destino']"></span>
+            </div>
+            <div><strong>Ida:</strong> <span :class="novo.ida ? 'strike' : ''" x-text="fmtData(linhaOriginal['P Ida'])"></span></div>
+            <div><strong>Volta:</strong> <span :class="novo.volta ? 'strike' : ''" x-text="fmtData(linhaOriginal['Q Volta']) || '—'"></span></div>
+          </div>
+        </div>
+
+        <div x-show="item === 'REEMBOLSO'" class="p-3 bg-gray-50 rounded text-xs mb-3">
+          <strong>Linha original:</strong> fica intacta (sem tachado nem amarelo). Rastreamento via LOC + nova linha ITEM=REEMBOLSO.
+        </div>
+
+        <div class="flex gap-2 mt-4">
+          <button class="btn btn-primary" @click="window.location.href='index.html'">Novo foguete</button>
+          <button class="btn btn-ghost" @click="verFila()">Ver fila (<span x-text="filaPendentes().length"></span>)</button>
+        </div>
+      </div>
+
+      <!-- FILA GLOBAL -->
+      <div class="card p-6" x-show="step === 'fila'">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="font-bold text-xl">Demandas pendentes</h2>
+            <p class="text-sm text-gray-500">Editáveis até a execução · <span x-text="filaPendentes().length"></span> na fila</p>
+          </div>
+          <a href="index.html" class="btn btn-primary">+ Novo foguete</a>
+        </div>
+
+        <div x-show="filaPendentes().length === 0" class="p-6 text-center text-gray-400 text-sm">Fila vazia.</div>
+
+        <div class="space-y-2">
+          <template x-for="d in filaPendentes()" :key="d.id">
+            <div class="border rounded-lg p-3 hover:border-purple-400">
+              <div class="flex items-start gap-3">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs bg-gray-100 rounded px-2 py-0.5" x-text="d._meta.icon + ' ' + d._meta.label"></span>
+                    <span class="font-bold text-sm" x-text="d.titulo || ''"></span>
+                    <span x-show="d.novaLinha?.['AS Lucro Bruto'] != null"
+                          class="text-xs font-bold rounded px-2 py-0.5"
+                          :class="(d.novaLinha?.['AS Lucro Bruto']||0) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">
+                      LB: R$ <span x-text="(d.novaLinha?.['AS Lucro Bruto']||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})"></span>
+                    </span>
+                  </div>
+                  <div class="text-sm mt-1" x-text="d.linha1 || ''"></div>
+                  <div class="text-xs text-gray-500" x-text="d.linha2 || ''"></div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button class="btn btn-ghost text-xs" @click="d._open = !d._open" x-text="d._open ? '▼' : '▸'"></button>
+                  <button class="btn btn-ghost text-xs" @click="acaoEditar(d)" x-show="d.statusExec !== 'executado'">✏️</button>
+                  <button class="btn btn-primary text-xs" @click="acaoExecutar(d)" x-show="d.statusExec !== 'executado'">▶ Executar</button>
+                  <button class="btn btn-ghost text-xs text-red-600" @click="excluirDemanda(d)">🗑️</button>
+                </div>
+              </div>
+              <div x-show="d._open && d.novaLinha" class="mt-3 border rounded-lg overflow-hidden">
+                <div class="px-3 py-1 bg-purple-50 text-xs font-semibold">Pré-visualização da linha (planilha)</div>
+                <template x-if="d.novaLinha?._comentarioAC">
+                  <div class="m-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-xs">
+                    <div class="font-semibold text-yellow-900 mb-1">📝 Comentário na célula AC (Excel)</div>
+                    <div class="whitespace-pre-line text-gray-800" x-text="d.novaLinha._comentarioAC"></div>
+                  </div>
+                </template>
+
+                <div class="md:flex text-xs">
+                  <div class="md:flex-1 min-w-0">
+                    <template x-for="[k, v] in window.splitLinha(d.novaLinha).esq" :key="k">
+                      <div class="flex border-t">
+                        <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                        <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                      </div>
+                    </template>
+                  </div>
+                  <div class="md:flex-1 min-w-0 md:border-l">
+                    <template x-for="[k, v] in window.splitLinha(d.novaLinha).dir" :key="k">
+                      <div class="flex border-t">
+                        <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                        <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        <!-- EXECUTADAS -->
+        <div class="mt-6 border-t pt-4">
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+            <h3 class="font-semibold text-sm text-gray-700">
+              ✅ Executadas (<span x-text="filaExecutadas().length"></span>)
+              <span x-show="filaExecutadas().length > 0" class="ml-2 text-xs"
+                    :class="somaLucroExec() >= 0 ? 'text-green-700' : 'text-red-700'">
+                · LB total: R$ <span x-text="somaLucroExec().toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})"></span>
+              </span>
+            </h3>
+            <div class="flex gap-2 items-center text-xs">
+              <label class="text-gray-600">De:</label>
+              <input type="date" class="input" x-model="filtroExecDe" style="width:9rem;padding:0.2rem 0.4rem;">
+              <label class="text-gray-600">Até:</label>
+              <input type="date" class="input" x-model="filtroExecAte" style="width:9rem;padding:0.2rem 0.4rem;">
+              <button class="btn btn-ghost text-xs" @click="filtroExecDe = window.fogueteFilaGlobal.hojeISO(); filtroExecAte = window.fogueteFilaGlobal.hojeISO()">Hoje</button>
+            </div>
+          </div>
+          <template x-if="!filaExecutadas().length">
+            <div class="p-4 text-center text-gray-400 text-sm bg-white rounded-lg border">Nenhuma execução no período selecionado</div>
+          </template>
+          <template x-for="d in filaExecutadas()" :key="d.id">
+            <div class="card p-4 border-green-200 bg-green-50/30">
+              <div class="flex justify-between items-start gap-3">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs bg-green-100 text-green-800 rounded px-2 py-0.5">✓ executado</span>
+                    <span class="text-xs bg-gray-100 rounded px-2 py-0.5" x-text="d._meta.icon + ' ' + d._meta.label"></span>
+                    <span class="font-bold text-sm" x-text="d.titulo || d.novaLinha?.['J ITEM'] || ''"></span>
+                    <span x-show="d.novaLinha?.['AS Lucro Bruto'] != null"
+                          class="text-xs font-bold rounded px-2 py-0.5"
+                          :class="(d.novaLinha?.['AS Lucro Bruto']||0) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">
+                      LB: R$ <span x-text="(d.novaLinha?.['AS Lucro Bruto']||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})"></span>
+                    </span>
+                    <span class="text-xs text-gray-500" x-text="(d.dataExec||'').slice(0,10)"></span>
+                  </div>
+                  <div class="text-sm mt-1" x-text="d.linha1 || ''"></div>
+                  <div class="text-xs text-gray-500" x-text="d.linha2 || ''"></div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button class="btn btn-ghost text-xs" @click="d._open = !d._open" x-text="d._open ? '▼' : '▸'"></button>
+                  <button class="btn btn-ghost text-xs text-red-600" @click="(window.fogueteFilaGlobal.remove(d.id), recarregarFila())">🗑️</button>
+                </div>
+              </div>
+              <div x-show="d._open && d.novaLinha" class="mt-3 border rounded-lg overflow-hidden bg-white">
+                <div class="px-3 py-1 bg-green-50 text-xs font-semibold">Linha executada (planilha)</div>
+                <template x-if="d.novaLinha?._comentarioAC">
+                  <div class="m-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-xs">
+                    <div class="font-semibold text-yellow-900 mb-1">📝 Comentário na célula AC (Excel)</div>
+                    <div class="whitespace-pre-line text-gray-800" x-text="d.novaLinha._comentarioAC"></div>
+                  </div>
+                </template>
+                <div class="md:flex text-xs">
+                  <div class="md:flex-1 min-w-0">
+                    <template x-for="[k, v] in window.splitLinha(d.novaLinha).esq" :key="k">
+                      <div class="flex border-t">
+                        <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                        <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                      </div>
+                    </template>
+                  </div>
+                  <div class="md:flex-1 min-w-0 md:border-l">
+                    <template x-for="[k, v] in window.splitLinha(d.novaLinha).dir" :key="k">
+                      <div class="flex border-t">
+                        <div class="w-32 shrink-0 px-2 py-1 bg-gray-50 text-gray-600" x-text="k"></div>
+                        <div class="flex-1 px-2 py-1 break-words" :class="k === 'AS Lucro Bruto' ? 'font-bold ' + ((v||0) >= 0 ? 'text-green-700' : 'text-red-700') : ''" x-text="v"></div>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+        </div>
+
+        <div class="mt-4 text-xs text-gray-500 border-t pt-3">
+          <strong>Editar</strong> reabre os passos com tudo preenchido — qualquer campo pode ser alterado.
+          <strong>Executar</strong> trava a demanda e vai pro upload do comprovante (bilhete remarcado / NC de reembolso).
+        </div>
+      </div>
+
+      <!-- EXECUÇÃO — placeholder -->
+      <div class="card p-6" x-show="step === 'exec'">
+        <h2 class="font-bold text-xl mb-1">Execução</h2>
+        <p class="text-sm text-gray-500 mb-6">Upload do comprovante · <span x-text="demandaEmExecucao && demandaEmExecucao.item"></span> · <span x-text="demandaEmExecucao && demandaEmExecucao.novaLinha['L LOC']"></span></p>
+
+        <div class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center mb-4 cursor-pointer hover:border-purple-400"
+             @click="comprovanteExec = { nome: 'comprovante.pdf', id: 'EXEC-' + Date.now() }">
+          <div class="text-4xl mb-2">📎</div>
+          <div class="font-medium text-sm" x-show="!comprovanteExec">Upload do bilhete remarcado / NC de reembolso</div>
+          <div class="font-medium text-sm text-green-600" x-show="comprovanteExec">✓ <span x-text="comprovanteExec.nome"></span></div>
+        </div>
+
+        <!-- Cartão UB: só agora, na EXECUÇÃO -->
+        <div x-show="exigeCartao()" class="relative mt-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+          <label class="label">💳 Cartão UB usado na compra <span class="text-red-500">*</span></label>
+          <input class="input" x-model="cartaoUsado" @focus="mostraSugCartao=true" @blur="setTimeout(()=>mostraSugCartao=false, 200)" placeholder="Digite pra buscar...">
+          <div x-show="mostraSugCartao && cartoesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
+            <template x-for="c in cartoesFiltrados()" :key="c">
+              <div class="p-2 hover:bg-purple-50 cursor-pointer text-sm" @mousedown="cartaoUsado=c; mostraSugCartao=false" x-text="c"></div>
+            </template>
+          </div>
+        </div>
+
+        <div class="p-3 bg-yellow-50 rounded text-xs mb-4 mt-3">
+          <strong>Depois disso:</strong> a demanda é confirmada, linha vai pra planilha, campos de execução (S=Data Emissão, F=Check in pergunta) são preenchidos. Edição não é mais possível daqui em diante.
+        </div>
+
+        <div class="flex justify-between">
+          <button class="btn btn-ghost" @click="step = 'fila'">← Voltar à fila</button>
+          <button class="btn btn-primary" :disabled="!comprovanteExec || (exigeCartao() && !cartaoUsado)" @click="confirmarExecucao()">Confirmar execução →</button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Sidebar -->
+    <aside class="space-y-4">
+      <div class="card p-4">
+        <div class="text-xs font-semibold uppercase text-gray-500 mb-3">Progresso</div>
+        <ol class="space-y-2 text-sm">
+          <template x-for="(s, idx) in stepsVisiveis()" :key="s.key">
+            <li class="flex items-center gap-2">
+              <div class="step-dot" :class="s.state"><span x-text="idx+1"></span></div>
+              <span :class="s.state === 'step-current' ? 'font-semibold' : 'text-gray-600'" x-text="s.label"></span>
+            </li>
+          </template>
+        </ol>
+      </div>
+
+      <div x-show="linhaOriginal" class="card p-4">
+        <div class="text-xs font-semibold uppercase text-gray-500 mb-2">Linha original selecionada</div>
+        <div class="text-xs space-y-1" x-show="linhaOriginal">
+          <div><strong>LOC:</strong> <span x-text="linhaOriginal['L LOC']"></span></div>
+          <div><strong>Passageiro:</strong> <span x-text="linhaOriginal['I Passageiro']"></span></div>
+          <div><strong>Rota:</strong> <span x-text="linhaOriginal['O Cia'] + ' · ' + linhaOriginal['M Origem'] + '→' + linhaOriginal['N Destino']"></span></div>
+          <div><strong>Datas:</strong> <span x-text="fmtData(linhaOriginal['P Ida']) + (linhaOriginal['Q Volta'] ? ' → ' + fmtData(linhaOriginal['Q Volta']) : '')"></span></div>
+          <div><strong>R:</strong> R$ <span x-text="fmtR$(linhaOriginal['R Valor'])"></span></div>
+          <div><strong>AI:</strong> <span x-text="linhaOriginal['AI Conta']"></span></div>
+          <div><strong>AD:</strong> <span x-text="linhaOriginal['AD NAC/INTERNAC']"></span></div>
+          <div><strong>RAV:</strong> R$ <span x-text="fmtR$(linhaOriginal['AE RAV'])"></span></div>
+          <div><strong>RC:</strong> R$ <span x-text="fmtR$(linhaOriginal['AC Taxas'])"></span></div>
+          <div><strong>Inc:</strong> R$ <span x-text="fmtR$(linhaOriginal['AF Incentivo'])"></span></div>
+        </div>
+      </div>
+
+      <div x-show="debug" class="card p-4 text-xs">
+        <div class="font-semibold mb-2">Debug</div>
+        <pre class="text-xs" x-text="JSON.stringify({step, item, quemPaga, modoCusto, totalDireto, det, escopoPax, paxSelecionados, novoLocSplit, novo, cenario: linhaOriginal ? cenarioReembolso() : ''}, null, 2)"></pre>
+      </div>
+    </aside>
+
+  </main>
+
+</div>
+
+<script>
+function fluxoRE() {
+  return {
+    step: 'fila',
+    debug: false,
+    item: '',
+    proposta: null,
+    semProposta: false,
+
+    // base simulada de linhas
+    baseLinhas: [],
+
+    locBusca: '',
+    buscouUmaVez: false,
+    linhasEncontradas: [],
+    linhaOriginal: null,
+
+    // escopo
+    escopoPax: '',
+    paxList: [],
+    paxSelecionados: [],
+    novoLocSplit: '',
+
+    // REMARCAÇÃO
+    modoCusto: '',       // 'total' | 'detalhado'
+    totalDireto: 0,
+    det: { multaCia: 0, ravAgencia: 0, taxaMilheiroOuRC: 0, difTarifa: 0, cambio: 1 },
+    novo: { origem:'', destino:'', ida:'', volta:'' },
+    quemPaga: '',
+    valorCobrado: 0,
+
+    cartaoUsado: '',
+    mostraSugCartao: false,
+    cartoesCadastrados: [],
+    pagamentos: [{ forma: 'Pix', valor: 0, taxaPct: 2.49, vencimento: '', parcelas: 1 }],
+    ravNova: 0,
+    incentivoPct: 0,
+    custoRFRemarc: 0,
+
+    // REEMBOLSO
+    rcCancel: 0,
+    multaCia: 0,
+    multaAbatida: true,  // multa cia descontada das taxas/pgto (default). Se desmarcado, multa é cobrada separado e taxas voltam integrais → gera 2 lançamentos no controle do cartão
+    devolverRAV: 'nao',
+    pctRAV: 0,
+    valorAoCliente: 0,
+    custoRFDevolvido: 0,
+    taxaFornecedor: 0,
+    formaDevolucao: '',
+
+    // resultados
+    novaLinha: null,
+    linhaEstorno: null,
+
+    // fila de demandas pendentes
+    fila: [],
+    filtroExecDe: '',
+    filtroExecAte: '',
+    editandoId: null,
+    demandaEmExecucao: null,
+    comprovanteExec: null,
+
+    async init() {
+      this.recarregarFila();
+      const url = new URL(window.location.href);
+      const t = url.searchParams.get('itemTipo');
+      const execId = url.searchParams.get('execId');
+      const editId = url.searchParams.get('editId');
+      if (execId || editId) {
+        const it = window.fogueteFilaGlobal.get(execId || editId);
+        if (!it) { window.location.href = 'index.html'; return; }
+        if (it.modulo !== 'remarcacao-reembolso.html') { window.fogueteFilaGlobal.abrirEm(it, execId ? 'exec' : 'edit'); return; }
+        this.item = it.params?.itemTipo || it.item || 'REMARCAÇÃO';
+        if (execId) this.executarDemanda(it);
+        else this.editarDemanda(it);
+      } else if (t && ['REMARCAÇÃO','REEMBOLSO'].includes(t)) {
+        this.item = t;
+        this.step = 'P';
+      } else {
+        this.step = 'fila';
+      }
+      try {
+        const sb = await window.esperarFogueteSb();
+        await sb.carregarListas(this);
+      } catch (e) { console.warn('[init] listas Supabase:', e); }
+      this.baseLinhas = [
+        {
+          id: 1, 'C Fechamento': '12/2026', 'D ID Foguete': 20261215001,
+          'E Contratante': 'DTA Engenharia', 'G CPF/CNPJ': '12.345.678/0001-00', 'H Vendedor': 'Leo',
+          'I Passageiro': 'Jose Sendeski Neto e Leila Goulart da Mata', 'J ITEM': 'PASSAGEM AÉREA',
+          'K QUANT': 2, 'L LOC': 'LBPMXC', 'M Origem': 'CWB', 'N Destino': 'GRU',
+          'O Cia': 'LA', 'P Ida': '2027-01-15', 'Q Volta': '2027-01-22', 'R Valor': 4965.86,
+          'S Data Emissão': '2026-12-14', 'U Total Recebido': 4355.95, 'W Em dia?': 'ok',
+          'X Parcelas': 1, 'Y Forma': 'Pix', 'Z': 0, 'AC Taxas': 320, 'AD NAC/INTERNAC': 'NAC',
+          'AE RAV': 444.38, 'AF Incentivo': 177.75, 'AH Markup': 0, 'AI Conta': 'Cliente',
+          'AJ Portal': 'RF', 'AK Tipo Compra': 'Consolidadora'
+        },
+        {
+          id: 2, 'C Fechamento': '12/2026', 'D ID Foguete': 20261217003,
+          'E Contratante': 'Letícia Feron', 'G CPF/CNPJ': '111.222.333-44', 'H Vendedor': 'Leo',
+          'I Passageiro': 'Leticia Fernanda Cardoso Feron e Lucca Feron Soares',
+          'J ITEM': 'PASSAGEM AÉREA', 'K QUANT': 2, 'L LOC': 'BK3VWP',
+          'M Origem': 'VCP', 'N Destino': 'MCO', 'O Cia': 'AD',
+          'P Ida': '2027-02-19', 'Q Volta': '2027-03-01', 'R Valor': 8803.22,
+          'S Data Emissão': '2026-12-17', 'U Total Recebido': 8165.58, 'W Em dia?': 'ok',
+          'X Parcelas': 1, 'Y Forma': 'Pix', 'Z': 0, 'AC Taxas': 0, 'AD NAC/INTERNAC': 'INTERNAC',
+          'AE RAV': 511.46, 'AF Incentivo': 146.13, 'AH Markup': 0, 'AI Conta': 'Cliente',
+          'AJ Portal': 'RF', 'AK Tipo Compra': 'Consolidadora'
+        },
+        {
+          id: 3, 'C Fechamento': '12/2026', 'D ID Foguete': 20261215002,
+          'E Contratante': 'Benjamin Piveta', 'G CPF/CNPJ': '999.888.777-66', 'H Vendedor': 'Leo',
+          'I Passageiro': 'Jose Eraldo de Lima', 'J ITEM': 'PASSAGEM AÉREA',
+          'K QUANT': 1, 'L LOC': '2E4XJS', 'M Origem': 'GRU', 'N Destino': 'HND',
+          'O Cia': 'BA', 'P Ida': '2027-02-25', 'Q Volta': '2027-03-11', 'R Valor': 9553.67,
+          'S Data Emissão': '2026-12-16', 'U Total Recebido': 9054.78, 'W Em dia?': 'ok',
+          'X Parcelas': 1, 'Y Forma': 'Pix', 'Z': 0, 'AC Taxas': 110, 'AD NAC/INTERNAC': 'INTERNAC',
+          'AE RAV': 168.49, 'AF Incentivo': 336.97, 'AH Markup': 0, 'AI Conta': 'Cliente',
+          'AJ Portal': 'RF', 'AK Tipo Compra': 'Consolidadora'
+        },
+        {
+          id: 4, 'C Fechamento': '12/2026', 'D ID Foguete': 20261210001,
+          'E Contratante': 'DTA Engenharia', 'G CPF/CNPJ': '12.345.678/0001-00', 'H Vendedor': 'Leo',
+          'I Passageiro': 'Fernando Dhelomme', 'J ITEM': 'PASSAGEM AÉREA',
+          'K QUANT': 1, 'L LOC': 'WM53PM', 'M Origem': 'CGH', 'N Destino': 'SDU',
+          'O Cia': 'AD', 'P Ida': '2027-01-10', 'Q Volta': '', 'R Valor': 2877.28,
+          'S Data Emissão': '2026-12-10', 'U Total Recebido': 0, 'W Em dia?': 'VERIFICAR',
+          'X Parcelas': 4, 'Y Forma': 'Cartão', 'Z': 71.64, 'AC Taxas': 0, 'AD NAC/INTERNAC': 'NAC',
+          'AE RAV': 94.91, 'AF Incentivo': 135.59, 'AH Markup': 430.90, 'AI Conta': 'CD',
+          'AJ Portal': 'RF', 'AK Tipo Compra': 'Consolidadora', 'Cartão UB': 'Itaú One'
+        },
+        {
+          id: 5, 'C Fechamento': '11/2026', 'D ID Foguete': 20261120005,
+          'E Contratante': 'Silvio Perez', 'G CPF/CNPJ': '555.666.777-88', 'H Vendedor': 'Silvio',
+          'I Passageiro': 'Silvio Perez', 'J ITEM': 'PASSAGEM AÉREA',
+          'K QUANT': 1, 'L LOC': 'MIL789', 'M Origem': 'GRU', 'N Destino': 'MIA',
+          'O Cia': 'AA', 'P Ida': '2027-03-10', 'Q Volta': '2027-03-20', 'R Valor': 1800.00,
+          'S Data Emissão': '2026-11-20', 'U Total Recebido': 1800, 'W Em dia?': 'ok',
+          'X Parcelas': 1, 'Y Forma': 'Pix', 'Z': 0, 'AA Milhas': 95000, 'AB Custo/1000': 17,
+          'AC Taxas': 185, 'AD NAC/INTERNAC': 'INTERNAC', 'AE RAV': 0, 'AF Incentivo': 0,
+          'AH Markup': 0, 'AI Conta': 'Victor Jet Milhas', 'AJ Portal': 'Smiles', 'AK Tipo Compra': 'Milhas',
+          'Cartão UB': 'Visa Azul'
+        }
+      ];
+    },
+
+    fmtR$(n) {
+      if (n === null || n === undefined || n === '') return '0,00';
+      return Number(n).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+    },
+
+    exigeCartao() {
+      if (!this.linhaOriginal) return false;
+      const ak = this.linhaOriginal['AK Tipo Compra'];
+      if (this.quemPaga === 'CD' && ak === 'Consolidadora') return true;
+      if (this.quemPaga === 'CD' && ak === 'Milhas') return true;
+      return false;
+    },
+    cartoesFiltrados() {
+      const q = (this.cartaoUsado||'').toLowerCase().trim();
+      if (!q) return this.cartoesCadastrados;
+      return this.cartoesCadastrados.filter(c => c.toLowerCase().includes(q));
+    },
+    cadastrarCartao() {
+      const nome = (this.cartaoUsado||'').trim();
+      if (!nome) return;
+      if (!this.cartoesCadastrados.includes(nome)) {
+        this.cartoesCadastrados = [...this.cartoesCadastrados, nome].sort();
+      }
+      this.mostraSugCartao = false;
+    },
+
+    fmtData(d) {
+      if (!d) return '';
+      const [y, m, day] = String(d).split('-');
+      return `${day}/${m}/${y}`;
+    },
+
+    reset() {
+      Object.assign(this, {
+        step: 'fila', item: '', proposta: null, semProposta: false,
+        locBusca: '', buscouUmaVez: false, linhasEncontradas: [], linhaOriginal: null,
+        escopoPax: '', paxList: [], paxSelecionados: [], novoLocSplit: '',
+        modoCusto: '', totalDireto: 0,
+        det: { multaCia: 0, ravAgencia: 0, taxaMilheiroOuRC: 0, difTarifa: 0, cambio: 1 },
+        novo: {origem:'', destino:'', ida:'', volta:''}, quemPaga: '', valorCobrado: 0, ravNova: 0, cartaoUsado: '',
+        pagamentos: [{ forma: 'Pix', valor: 0, taxaPct: 2.49, vencimento: '', parcelas: 1 }],
+        incentivoPct: 0, custoRFRemarc: 0,
+        rcCancel: 0, multaCia: 0, multaAbatida: true, devolverRAV: 'nao', pctRAV: 0, valorAoCliente: 0,
+        custoRFDevolvido: 0, taxaFornecedor: 0, formaDevolucao: '',
+        novaLinha: null, linhaEstorno: null,
+        editandoId: null, demandaEmExecucao: null, comprovanteExec: null
+      });
+    },
+
+    next() {
+      if (this.step === 'P') { this.step = 'R0'; return; }
+    },
+    prev() {
+      const seq = ['P', 'R0', 'R0.1'];
+      if (this.item === 'REMARCAÇÃO') {
+        if (this.linhaOriginal && this.linhaOriginal['AK Tipo Compra'] === 'Consolidadora') seq.push('RQP');
+        seq.push('R1','R2');
+      }
+      if (this.item === 'REEMBOLSO') seq.push('E1','E4');
+      const i = seq.indexOf(this.step);
+      if (i > 0) this.step = seq[i-1];
+    },
+
+    buscarLoc() {
+      this.buscouUmaVez = true;
+      const q = (this.locBusca || '').toUpperCase().trim();
+      if (!q) { this.linhasEncontradas = []; return; }
+      this.linhasEncontradas = this.baseLinhas.filter(l => (l['L LOC']||'').includes(q));
+    },
+
+    aposR0() {
+      // monta lista pax
+      const paxs = (this.linhaOriginal['I Passageiro']||'').split(/\s+e\s+|,\s*/).map(s => s.trim()).filter(Boolean);
+      this.paxList = paxs;
+      // se só 1 pax, pula R0.1
+      if (paxs.length <= 1) {
+        this.escopoPax = 'todos';
+        this.afterEscopo();
+      } else {
+        this.step = 'R0.1';
+      }
+    },
+    aposR01() {
+      this.afterEscopo();
+    },
+    afterEscopo() {
+      if (this.item === 'REMARCAÇÃO') {
+        // Se Consolidadora, pergunta quem paga (pode mudar). Se Milhas, herda e pula.
+        if (this.linhaOriginal && this.linhaOriginal['AK Tipo Compra'] === 'Consolidadora') {
+          this.step = 'RQP';
+        } else {
+          this.quemPaga = this.linhaOriginal['AI Conta'];
+          this.step = 'R1';
+        }
+      } else if (this.item === 'REEMBOLSO') this.step = 'E1';
+    },
+
+    // ======= REMARCAÇÃO =======
+    diferencaTarifa() {
+      const c = this.det.cambio || 1;
+      return Number(((this.det.difTarifa || 0) * c).toFixed(2));
+    },
+    totalRemarc() {
+      const c = this.det.cambio || 1;
+      const t = ((this.det.multaCia||0) + (this.det.ravAgencia||0) + (this.det.taxaMilheiroOuRC||0) + (this.det.difTarifa||0)) * c;
+      return Number(t.toFixed(2));
+    },
+    ravEmReais() {
+      return Number(((this.det.ravAgencia || 0) * (this.det.cambio || 1)).toFixed(2));
+    },
+    custoRFCalc() {
+      // Custo RF (cartão fatura) = TUDO que a RF cobra da UB (inclui RAV — RF cobra cheio e devolve depois)
+      // = soma dos componentes = totalRemarc
+      return this.totalRemarc();
+    },
+    snapshotEstado() {
+      return {
+        item: this.item, proposta: this.proposta, semProposta: this.semProposta,
+        locBusca: this.locBusca, linhaOriginal: this.linhaOriginal,
+        buscouUmaVez: true,
+        linhasEncontradas: [...this.linhasEncontradas],
+        escopoPax: this.escopoPax, paxList: [...this.paxList], paxSelecionados: [...this.paxSelecionados],
+        novoLocSplit: this.novoLocSplit,
+        det: {...this.det}, novo: {...this.novo}, quemPaga: this.quemPaga,
+        valorCobrado: this.valorCobrado, incentivoPct: this.incentivoPct,
+        rcCancel: this.rcCancel, multaCia: this.multaCia, multaAbatida: this.multaAbatida, devolverRAV: this.devolverRAV,
+        pctRAV: this.pctRAV, valorAoCliente: this.valorAoCliente,
+        custoRFDevolvido: this.custoRFDevolvido, taxaFornecedor: this.taxaFornecedor,
+        formaDevolucao: this.formaDevolucao,
+        cartaoUsado: this.cartaoUsado,
+      };
+    },
+    restaurarEstado(snap) {
+      for (const k of Object.keys(snap)) this[k] = snap[k];
+    },
+    recarregarFila() {
+      this.fila = window.fogueteFilaGlobal.list('remarcacao-reembolso.html');
+      if (!this.filtroExecDe) this.filtroExecDe = window.fogueteFilaGlobal.hojeISO();
+      if (!this.filtroExecAte) this.filtroExecAte = window.fogueteFilaGlobal.hojeISO();
+    },
+    filaPendentes() { return (this.fila || []).filter(x => x.statusExec !== 'executado'); },
+    filaExecutadas() {
+      return (this.fila || []).filter(x => {
+        if (x.statusExec !== 'executado') return false;
+        const dt = (x.dataExec || '').slice(0,10);
+        if (this.filtroExecDe && dt < this.filtroExecDe) return false;
+        if (this.filtroExecAte && dt > this.filtroExecAte) return false;
+        return true;
+      });
+    },
+    somaLucroExec() { return this.filaExecutadas().reduce((s,x) => s + (Number(x.novaLinha?.['AS Lucro Bruto'])||0), 0); },
+    acaoEditar(d) { if (!d._meuModulo) { window.fogueteFilaGlobal.abrirEm(d, 'edit'); return; } this.editarDemanda(d); },
+    acaoExecutar(d) { if (!d._meuModulo) { window.fogueteFilaGlobal.abrirEm(d, 'exec'); return; } this.executarDemanda(d); },
+    resumoItem(l) {
+      l = l || this.novaLinha || {};
+      return {
+        titulo: l['J ITEM'] || this.item,
+        linha1: `${l['O Cia']||''} · ${l['M Origem']||''}→${l['N Destino']||''} · ${l['I Passageiro']||''}`,
+        linha2: `LOC ${l['L LOC']||''} · R$ ${this.fmtR$(l['R Valor'])} · ${l['AI Conta']||''}`
+      };
+    },
+
+    enfileirar(payload) {
+      const sbPayload = {
+        proposta_id: this.proposta?.id || null,
+        etapa: 'demanda',
+        tipo_item: this.item || null,
+        linha: {...payload.novaLinha},
+        dados_demanda: payload.estado
+      };
+      const resumo = this.resumoItem(payload.novaLinha);
+      if (this.editandoId) {
+        const existing = window.fogueteFilaGlobal.get(this.editandoId);
+        const dbId = existing?.dbId || null;
+        window.fogueteFilaGlobal.update(this.editandoId, { ...payload, editadaEm: new Date().toLocaleString('pt-BR'), ...resumo });
+        this.editandoId = null;
+        if (dbId) { sbPayload.id = dbId; window.fogueteSb?.salvarLancamento(sbPayload).catch(e => console.warn('[sb update]', e)); }
+      } else {
+        const item = window.fogueteFilaGlobal.add({
+          modulo: 'remarcacao-reembolso.html', params: { itemTipo: this.item },
+          criadaEm: new Date().toLocaleString('pt-BR'), dbId: null, statusExec: 'pendente',
+          ...payload, ...resumo
+        });
+        sbPayload.__item = item;
+        window.fogueteSb?.salvarLancamento(sbPayload).then(row => { if (row?.id) window.fogueteFilaGlobal.update(item.id, { dbId: row.id }); }).catch(e => console.warn('[sb insert]', e));
+      }
+      this.recarregarFila();
+    },
+    editarDemanda(d) {
+      this.editandoId = d.id;
+      this.restaurarEstado(d.estado);
+      this.step = 'R0';
+    },
+    aposE1() {
+      if (this.cenarioReembolso() === 'RF Cartão Cliente') {
+        this.formaDevolucao = 'estorno';
+        this.finalizarReemb();
+      } else {
+        this.step = 'E4';
+      }
+    },
+    executarDemanda(d) {
+      this.demandaEmExecucao = d;
+      if (d.estado) Object.assign(this, d.estado);
+      this.cartaoUsado = '';
+      this.comprovanteExec = null;
+      this.step = 'exec';
+    },
+    confirmarExecucao() {
+      const d = this.demandaEmExecucao;
+      if (this.comprovanteExec) d.novaLinha['Comprovante'] = this.comprovanteExec.nome;
+      if (this.exigeCartao()) d.novaLinha['Cartão UB'] = this.cartaoUsado;
+      window.finalizarLinhaExecucao?.(d.novaLinha);
+      window.fogueteFilaGlobal.update(d.id, { novaLinha: {...d.novaLinha}, statusExec: 'executado', dataExec: new Date().toISOString() });
+      if (d.dbId) {
+        window.fogueteSb?.salvarLancamento({
+          id: d.dbId, etapa: 'execucao', linha: {...d.novaLinha},
+          dados_execucao: { comprovante: this.comprovanteExec?.nome, dataExec: new Date().toISOString() }
+        }).catch(e => console.warn('[sb exec]', e));
+      }
+      window.fogueteFilaGlobal.remove(d.id);
+      this.demandaEmExecucao = null; this.comprovanteExec = null;
+      this.recarregarFila();
+      this.step = 'fila';
+    },
+    excluirDemanda(d) {
+      if (!confirm('Excluir essa demanda?')) return;
+      window.fogueteFilaGlobal.remove(d.id);
+      this.recarregarFila();
+    },
+    verFila() { this.recarregarFila(); this.step = 'fila'; },
+
+    addPagamento() {
+      const falta = (this.valorCobrado||0) - this.somaPagamentos();
+      this.pagamentos.push({ forma: 'Pix', valor: Math.max(0, Number(falta.toFixed(2))), taxaPct: 2.49, vencimento: '', parcelas: 1 });
+    },
+    somaPagamentos() {
+      return this.pagamentos.reduce((s,p) => s + (p.valor||0), 0);
+    },
+
+    finalizarRemarc() {
+      const o = this.linhaOriginal;
+      const dif = this.diferencaTarifa();
+      const inc = Number((dif * (this.incentivoPct||0) / 100).toFixed(2));
+      const R = (this.quemPaga === 'Cliente') ? this.totalRemarc() : (this.valorCobrado || 0);
+      const ravNova = this.ravEmReais();
+      const akOrig = o['AK Tipo Compra'];
+      const ehRF = akOrig === 'Consolidadora';
+      const taxaAH = (o && o['AD NAC/INTERNAC'] === 'NAC') ? 0.9725 : 0.961;
+      const V = ehRF ? (ravNova * taxaAH + inc) : 0;
+
+      // AC: Consolidadora → vazio; Milhas/Site direto → custo real (multa + taxa milheiro/RC)
+      const AC = ehRF ? '' : Number(((this.det.multaCia||0) + (this.det.taxaMilheiroOuRC||0)).toFixed(2));
+
+      // AH Markup: Milhas/Site direto → vazio; Consolidadora → 0 Cliente ou (R - custoRF) CD/Fat
+      let markup = '';
+      if (ehRF) {
+        if (this.quemPaga === 'Cliente') markup = 0;
+        else if (this.quemPaga === 'CD' || this.quemPaga === 'Fat')
+          markup = Number(((this.valorCobrado||0) - this.custoRFCalc()).toFixed(2));
+      }
+
+      let U = this.quemPaga === 'Cliente' ? '' : '';
+      const novoLOC = (this.escopoPax === 'alguns') ? (this.locBusca + ' / ' + this.novoLocSplit) : o['L LOC'];
+      const paxFinal = (this.escopoPax === 'alguns') ? this.paxSelecionados.join(' e ') : o['I Passageiro'];
+      const K = (this.escopoPax === 'alguns') ? this.paxSelecionados.length : (o['K QUANT']||1);
+
+      // Pagamentos (X/Y/Z) — só se UB cobra do cliente (CD/Fat)
+      const somaX = this.quemPaga === 'Cliente' ? 1
+        : this.pagamentos.reduce((s,p) => s + (p.parcelas||1), 0);
+      const formaY = this.quemPaga === 'Cliente' ? 'Pix'
+        : [...new Set(this.pagamentos.map(p=>p.forma))].sort().join('/');
+      const taxaZ = this.quemPaga === 'Cliente' ? 0
+        : Number(this.pagamentos.reduce((s,p) =>
+            s + (p.forma==='Cartão' ? (p.valor||0)*(p.taxaPct||0)/100 : 0), 0).toFixed(2));
+
+      this.novaLinha = {
+        'C Fechamento': new Date().toLocaleDateString('pt-BR', {month:'2-digit', year:'numeric'}),
+        'D ID Foguete': '',  // "(execução)" via finalizarLinhaDemanda
+        'E Contratante': o['E Contratante'],
+        'G CPF/CNPJ': o['G CPF/CNPJ'],
+        'H Vendedor': 'Leo',
+        'I Passageiro': paxFinal,
+        'J ITEM': 'REMARCAÇÃO',
+        'K QUANT': K,
+        'L LOC': novoLOC,
+        'M Origem': this.novo.origem || o['M Origem'],
+        'N Destino': this.novo.destino || o['N Destino'],
+        'O Cia': o['O Cia'],
+        'P Ida': this.novo.ida || o['P Ida'],
+        'Q Volta': this.novo.volta || o['Q Volta'],
+        'R Valor': R,
+        'S Data Emissão': '(execução)',
+        'U Total Recebido': U,
+        'V Em aberto': Number(V.toFixed(2)),
+        'W Em dia?': this.quemPaga === 'Cliente' ? 'ok' : 'no prazo',
+        'X Parcelas': somaX,
+        'Y Forma': formaY,
+        'Z Cartão/Comissão': taxaZ,
+        'AC Taxas': AC,
+        'AD NAC/INTERNAC': o['AD NAC/INTERNAC'],
+        'AE RAV': ravNova,
+        'AF Incentivo': inc,
+        'AH Markup': markup,
+        'AI Conta': this.quemPaga,
+        'AJ Portal': o['AJ Portal'],
+        'AK Tipo Compra': o['AK Tipo Compra'],
+        'Cartão UB': ''
+      };
+      if (this.proposta) this.novaLinha['Proposta'] = this.proposta.id;
+      window.finalizarLinhaDemanda?.(this.novaLinha, { exigeCartao: this.exigeCartao() });
+      this.linhaEstorno = null;
+      this.enfileirar({ item: this.item, novaLinha: {...this.novaLinha}, linhaEstorno: null, estado: this.snapshotEstado() });
+      this.step = 'done';
+    },
+
+    // ======= REEMBOLSO =======
+    cenarioReembolso() {
+      const o = this.linhaOriginal; if (!o) return '';
+      const tipo = o['AK Tipo Compra'];
+      const ai = o['AI Conta'];
+      if (tipo === 'Consolidadora' && ai === 'Cliente') return 'RF Cartão Cliente';
+      if (tipo === 'Consolidadora' && (ai === 'CD' || ai === 'Fat')) return 'RF CD/Fat';
+      if (tipo === 'Milhas') {
+        // Mutuo: AI in Silvio/Leo/Mary/Aimee/Gabi; Fornecedor: outros nomes
+        const mutuoNomes = ['Silvio','Leo','Mary','Aimee','Gabi'];
+        if (mutuoNomes.includes(ai)) return 'Milhas Mútuo';
+        return 'Milhas Fornecedor';
+      }
+      return 'Desconhecido';
+    },
+    cenarioDescricao() {
+      const c = this.cenarioReembolso();
+      return {
+        'RF Cartão Cliente': 'Linha original paga no cartão do cliente via RF. RF retém taxa adm; multa cia + RC separados.',
+        'RF CD/Fat': 'Linha original paga pela UB (CD ou Fat). Markup = cia devolveu − passado ao cliente.',
+        'Milhas Mútuo': 'Linha original com milhas de sócio. Milhas voltam pra conta. AH sempre 0.',
+        'Milhas Fornecedor': 'Linha original com milhas de milheiro. Pode ter multa do fornecedor.'
+      }[c] || '';
+    },
+    paxCount() {
+      return (this.linhaOriginal && this.linhaOriginal['K QUANT']) || 1;
+    },
+    rcOriginal() {
+      return (this.linhaOriginal && this.linhaOriginal['AC Taxas']) || 0;
+    },
+    rcCancelEfetivo() {
+      // Leo digita o valor direto (sabendo se houve ou não cobrança nova)
+      return Number(((this.rcCancel || 0) * (this.det.cambio || 1)).toFixed(2));
+    },
+    multaCiaReais() {
+      return Number(((this.multaCia || 0) * (this.det.cambio || 1)).toFixed(2));
+    },
+    ravRetida() {
+      const ravO = (this.linhaOriginal && this.linhaOriginal['AE RAV']) || 0;
+      const pct = this.devolverRAV === 'sim' ? (this.pctRAV || 0) : 0;
+      return Number((ravO * (1 - pct/100)).toFixed(2));
+    },
+    calcReembolsoClienteRF() {
+      const o = this.linhaOriginal; if (!o) return 0;
+      const R = (o['R Valor']||0) - this.multaCiaReais() - this.rcCancelEfetivo() - this.ravRetida();
+      return -Number(R.toFixed(2));
+    },
+
+    finalizarReemb() {
+      const o = this.linhaOriginal;
+      const c = this.cenarioReembolso();
+      const ehRF = o['AK Tipo Compra'] === 'Consolidadora';
+      let R=0, AH='', AC='', AE=0, AA=0, AF=0;
+
+      if (c === 'RF Cartão Cliente') {
+        R = this.calcReembolsoClienteRF();
+        AE = this.devolverRAV === 'sim' ? -Number(((o['AE RAV']||0) * (this.pctRAV||0)/100).toFixed(2)) : 0;
+        AH = 0; // Consolidadora Cliente: AH=0
+      } else if (c === 'RF CD/Fat') {
+        R = -(this.valorAoCliente || 0);
+        AH = Number(((this.custoRFDevolvido||0) - (this.valorAoCliente||0)).toFixed(2));
+        AE = this.devolverRAV === 'sim' ? -Number(((o['AE RAV']||0) * (this.pctRAV||0)/100).toFixed(2)) : 0;
+      } else if (c === 'Milhas Mútuo') {
+        R = -(this.valorAoCliente || 0);
+        // AC: taxa emissão original negada + multa cia positiva
+        AC = Number((-(o['AC Taxas']||0) + (this.multaCia||0)).toFixed(2));
+        AA = -(o['AA Milhas']||0);
+        // AH vazio (Milhas)
+      } else if (c === 'Milhas Fornecedor') {
+        R = -(this.valorAoCliente || 0);
+        // AC: taxa emissão original negada + multa cia + taxa fornecedor positivas
+        AC = Number((-(o['AC Taxas']||0) + (this.multaCia||0) + (this.taxaFornecedor||0)).toFixed(2));
+        AA = -(o['AA Milhas']||0);
+        // AH vazio (Milhas)
+      }
+
+      // AF estorno de incentivo (só RF; na MESMA linha, negativo)
+      if (ehRF && (o['AF Incentivo']||0) > 0) {
+        AF = -Number((o['AF Incentivo']||0).toFixed(2));
+      }
+
+      this.novaLinha = {
+        'C Fechamento': new Date().toLocaleDateString('pt-BR', {month:'2-digit', year:'numeric'}),
+        'D ID Foguete': '',  // "(execução)" via finalizarLinhaDemanda
+        'E Contratante': o['E Contratante'],
+        'G CPF/CNPJ': o['G CPF/CNPJ'],
+        'H Vendedor': 'Leo',
+        'I Passageiro': (this.escopoPax === 'alguns') ? this.paxSelecionados.join(' e ') : o['I Passageiro'],
+        'J ITEM': 'REEMBOLSO',
+        'K QUANT': (this.escopoPax === 'alguns') ? this.paxSelecionados.length : o['K QUANT'],
+        'L LOC': o['L LOC'],
+        'M Origem': o['M Origem'],
+        'N Destino': o['N Destino'],
+        'O Cia': o['O Cia'],
+        'P Ida': o['P Ida'],
+        'Q Volta': o['Q Volta'],
+        'R Valor': R,
+        'S Data Emissão': '(execução)',
+        'U Total Recebido': '',
+        'V Em aberto': R,       // V = R − U; U vazio = 0 → V = R
+        'W Em dia?': 'VERIFICAR',
+        'X Parcelas': 1,
+        'Y Forma': this.formaDevolucao,
+        'Z Cartão/Comissão': 0,
+        'AA Milhas': o['AA Milhas'] ? AA : '',
+        'AB Custo/1000': o['AB Custo/1000'] || '',
+        'AC Taxas': AC,
+        'AD NAC/INTERNAC': o['AD NAC/INTERNAC'],
+        'AE RAV': AE,
+        'AF Incentivo': AF,
+        'AH Markup': AH,
+        'AI Conta': o['AI Conta'],
+        'AJ Portal': o['AJ Portal'],
+        'AK Tipo Compra': o['AK Tipo Compra'],
+        'Cartão UB': o['Cartão UB'] || '',  // puxa da linha original quando houver
+        '_multaAbatida': this.multaAbatida  // meta p/ controle da fatura do cartão UB
+      };
+
+      // Comentário de célula AC para reembolsos de milhas (Cell Comment → .xlsx via agent Python)
+      if (c === 'Milhas Mútuo' || c === 'Milhas Fornecedor') {
+        const taxaOrig = Number(o['AC Taxas']||0);
+        const taxaForn = c === 'Milhas Fornecedor' ? Number(this.taxaFornecedor||0) : 0;
+        const multa = Number(this.multaCia||0);
+        const fatura = this.multaAbatida
+          ? Number((-taxaOrig + multa).toFixed(2))      // cia devolve taxas−multa de uma vez
+          : [Number((-taxaOrig).toFixed(2)), Number(multa.toFixed(2))];
+        const fmt = v => (v<0?'-R$ ':'R$ ') + Math.abs(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+        const cartao = this.novaLinha['Cartão UB'] || o['Cartão UB'] || '(não informado)';
+        const linhas = [
+          'Reembolso Milhas',
+          `Taxa original: ${fmt(-taxaOrig)}`,
+          `Multa cia: ${fmt(multa)}`
+        ];
+        if (c === 'Milhas Fornecedor') linhas.push(`Taxa fornec: ${fmt(taxaForn)}`);
+        linhas.push(`Multa abatida: ${this.multaAbatida ? 'SIM' : 'NÃO'}`);
+        linhas.push(`Cartão UB: ${cartao}`);
+        if (this.multaAbatida) {
+          linhas.push(`Conferir fatura UB: ${fmt(fatura)} (1 lançamento)`);
+        } else {
+          linhas.push(`Conferir fatura UB: ${fmt(fatura[0])} (crédito taxas) + ${fmt(fatura[1])} (débito multa)`);
+        }
+        this.novaLinha['_comentarioAC'] = linhas.join('\n');
+      }
+
+      // Pipeline final: regra máxima AA..AH + cálculo AR/AS + marca "(execução)" nos pendentes
+      window.finalizarLinhaDemanda?.(this.novaLinha, { exigeCartao: this.exigeCartao() });
+
+      // Estorno de incentivo vai como AF negativo na MESMA linha (ver 'AF Incentivo' acima).
+      // Não cria linha separada.
+      this.linhaEstorno = null;
+      this.enfileirar({ item: this.item, novaLinha: {...this.novaLinha}, linhaEstorno: null, estado: this.snapshotEstado() });
+      this.step = 'done';
+    },
+
+    stepsVisiveis() {
+      const base = [
+        {key:'P', label:'Proposta'},
+        {key:'R0', label:'LOC original'},
+      ];
+      if ((this.paxList||[]).length > 1 || this.step === 'R0.1') {
+        base.push({key:'R0.1', label:'Escopo (todos/alguns)'});
+      }
+      if (this.item === 'REMARCAÇÃO') {
+        if (this.linhaOriginal && this.linhaOriginal['AK Tipo Compra'] === 'Consolidadora') {
+          base.push({key:'RQP', label:'Quem paga'});
+        }
+        base.push({key:'R1', label:'Custo'});
+        base.push({key:'R2', label:'Novos dados'});
+      } else if (this.item === 'REEMBOLSO') {
+        base.push({key:'E1', label:'Cenário'});
+        if (this.cenarioReembolso() !== 'RF Cartão Cliente') {
+          base.push({key:'E4', label:'Forma de devolução'});
+        }
+      }
+      base.push({key:'done', label:'Foguete lançado'});
+
+      const stepKeys = base.map(s => s.key);
+      const iAtual = stepKeys.indexOf(this.step);
+      return base.map((s, idx) => ({
+        ...s,
+        state: idx < iAtual ? 'step-done' : idx === iAtual ? 'step-current' : 'step-pending'
+      }));
+    }
+  };
+}
+</script>
+</body>
+</html>
