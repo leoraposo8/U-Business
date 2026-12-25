@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Novo Foguete 🚀 — UBusiness</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <script src="./supabase-wait.js"></script>
+  <script type="module" src="./supabase-client.js"></script>
+  <script src="./auth-gate.js" defer></script>
+  <style>
+    :root { --roxo:#5B2D8E; --magenta:#C0186A; }
+    body { background:#F7F5FA; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .btn { display:inline-flex; align-items:center; gap:.5rem; padding:.5rem 1rem; border-radius:.5rem; font-weight:500; font-size:.875rem; transition:all .15s; cursor:pointer; border:none; }
+    .btn:disabled { opacity:.4; cursor:not-allowed; }
+    .btn-primary { background:var(--roxo); color:#fff; }
+    .btn-primary:hover:not(:disabled) { background:#4a2473; }
+    .btn-ghost { background:#fff; color:#374151; border:1px solid #e5e7eb; }
+    .label { display:block; font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:#6b7280; margin-bottom:.25rem; }
+    .input { width:100%; padding:.5rem .75rem; border:1px solid #d1d5db; border-radius:.5rem; font-size:.875rem; outline:none; background:#fff; }
+    .input:focus { border-color:#9333ea; box-shadow:0 0 0 3px #e9d5ff; }
+    .card-item { padding:1rem; border:2px solid #e5e7eb; border-radius:.75rem; cursor:pointer; transition:all .15s; background:#fff; text-align:left; }
+    .card-item:hover { border-color:var(--magenta); background:#fdf2f8; }
+    .card-item.selected { border-color:var(--roxo); background:#f5f3ff; }
+    .pill { display:inline-block; padding:.125rem .5rem; border-radius:999px; font-size:.7rem; font-weight:600; }
+  </style>
+</head>
+<body>
+  <div x-data="novoFoguete()" class="max-w-4xl mx-auto px-6 py-8">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900">Novo Foguete 🚀</h1>
+      <p class="text-sm text-gray-500">U Business · demo</p>
+    </div>
+
+    <!-- QUEM -->
+    <div class="bg-white rounded-xl shadow p-6 mb-4">
+      <h2 class="font-semibold text-lg mb-1">Quem?</h2>
+      <p class="text-xs text-gray-500 mb-4">Contratante da viagem</p>
+
+      <div x-show="!contratanteSelecionado" class="relative">
+        <label class="label">Buscar (nome, CPF/CNPJ, sobrenome)</label>
+        <input class="input" x-model="busca" @input.debounce.200ms="buscar()" @focus="mostraSug=true" @blur="setTimeout(() => mostraSug = false, 200)" placeholder="Ex: Nelson Piquet, DTA, 123456..." autocomplete="off">
+        <div x-show="mostraSug && resultados.length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-64 overflow-auto">
+          <template x-for="c in resultados" :key="c.id">
+            <div class="p-3 hover:bg-purple-50 cursor-pointer border-b last:border-b-0" @mousedown="selecionar(c)">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="font-medium text-sm" x-text="nomeCompleto(c)"></div>
+                  <div class="text-xs text-gray-500" x-text="infoCliente(c)"></div>
+                </div>
+                <span class="pill" :class="c.tipo === 'PJ' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'" x-text="c.tipo || 'PF'"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+        <div x-show="mostraSug && !resultados.length && busca.length >= 2" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 p-4 text-sm">
+          <div class="text-gray-500 mb-3">Nenhum resultado pra "<span x-text="busca"></span>"</div>
+          <button class="btn btn-primary w-full justify-center" @mousedown="abrirCadastro()">+ Cadastrar novo</button>
+        </div>
+      </div>
+
+      <div x-show="contratanteSelecionado" class="flex items-center justify-between p-4 bg-purple-50 border border-purple-200 rounded-lg">
+        <div>
+          <div class="font-medium" x-text="nomeCompleto(contratanteSelecionado || {})"></div>
+          <div class="text-xs text-gray-500" x-text="infoCliente(contratanteSelecionado || {})"></div>
+        </div>
+        <button class="text-xs text-gray-500 hover:text-red-600" @click="limparContratante()">trocar</button>
+      </div>
+    </div>
+
+    <!-- O QUE -->
+    <div class="bg-white rounded-xl shadow p-6 mb-4" x-show="contratanteSelecionado">
+      <h2 class="font-semibold text-lg mb-1">O que?</h2>
+      <p class="text-xs text-gray-500 mb-4">Tipo de serviço</p>
+
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <template x-for="item in items" :key="item.k">
+          <button class="card-item" :class="itemSel === item.k ? 'selected' : ''" @click="itemSel = item.k">
+            <div class="text-2xl mb-1" x-text="item.e"></div>
+            <div class="font-medium text-sm" x-text="item.l"></div>
+            <div class="text-xs text-gray-500 mt-1" x-text="item.d"></div>
+          </button>
+        </template>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button class="btn btn-primary" :disabled="!itemSel" @click="avancar()">Continuar →</button>
+      </div>
+    </div>
+
+    <!-- Modal cadastro novo -->
+    <div x-show="modalCad" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" @click.self="modalCad = false">
+      <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
+        <h3 class="font-semibold text-lg mb-4">Cadastrar novo contratante</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="label">Tipo</label>
+            <div class="flex gap-2">
+              <button class="flex-1 py-2 border rounded" :class="novo.tipo === 'PF' ? 'bg-purple-50 border-purple-500' : 'border-gray-300'" @click="novo.tipo='PF'">PF (pessoa física)</button>
+              <button class="flex-1 py-2 border rounded" :class="novo.tipo === 'PJ' ? 'bg-purple-50 border-purple-500' : 'border-gray-300'" @click="novo.tipo='PJ'">PJ (empresa)</button>
+            </div>
+          </div>
+          <div>
+            <label class="label" x-text="novo.tipo === 'PJ' ? 'Razão social *' : 'Nome *'"></label>
+            <input class="input" x-model="novo.nome" required>
+          </div>
+          <div x-show="novo.tipo === 'PF'">
+            <label class="label">Sobrenome</label>
+            <input class="input" x-model="novo.sobrenome">
+          </div>
+          <div>
+            <label class="label" x-text="novo.tipo === 'PJ' ? 'CNPJ *' : 'CPF *'"></label>
+            <input class="input" x-model="novo.cpfCnpj" :placeholder="novo.tipo === 'PJ' ? '01.234.567/0001-89' : '123.456.789-00'" required>
+          </div>
+          <div x-show="novo.tipo === 'PF'">
+            <label class="label">Data de nascimento *</label>
+            <input type="date" class="input" x-model="novo.dataNasc" :required="novo.tipo === 'PF'">
+          </div>
+          <div>
+            <label class="label">Telefone <span class="text-xs text-gray-400">(opcional)</span></label>
+            <input class="input" x-model="novo.telefone" placeholder="(41) 99999-9999">
+          </div>
+          <div>
+            <label class="label">Email <span class="text-xs text-gray-400">(opcional)</span></label>
+            <input type="email" class="input" x-model="novo.email">
+          </div>
+        </div>
+        <div class="mt-5 flex justify-between gap-2">
+          <button class="btn btn-ghost" @click="modalCad=false">Cancelar</button>
+          <button class="btn btn-primary" :disabled="!podeSalvarNovo() || salvandoNovo" @click="salvarNovo()">
+            <span x-show="!salvandoNovo">Salvar e selecionar</span>
+            <span x-show="salvandoNovo">Salvando...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+function novoFoguete() {
+  return {
+    busca: '',
+    resultados: [],
+    mostraSug: false,
+    contratanteSelecionado: null,
+    itemSel: '',
+    modalCad: false,
+    salvandoNovo: false,
+    novo: { tipo: 'PF', nome: '', sobrenome: '', cpfCnpj: '', dataNasc: '', telefone: '', email: '' },
+
+    items: [
+      { k: 'passagem-aerea',    e: '✈️', l: 'Passagem aérea',    d: 'Voo doméstico/internacional',  go: 'index.html' },
+      { k: 'hospedagem',        e: '🏨', l: 'Hospedagem',         d: 'Hotel, pousada, cruzeiro',     go: 'hospedagem.html' },
+      { k: 'carro',             e: '🚗', l: 'Locação de carro',   d: 'Diária, transfer',             go: 'carro.html' },
+      { k: 'rodoviario-trem',   e: '🚌', l: 'Rodoviário / Trem',  d: 'Ônibus, trem',                 go: 'rodo-trem.html' },
+      { k: 'passeio-ingresso',  e: '🎟️', l: 'Passeio / Ingresso', d: 'Tour, ingresso, atração',      go: 'passeio-ingresso.html' },
+      { k: 'gestao-ub',         e: '🧾', l: 'Gestão UB',          d: 'Seguro, pacote, serviço extra', go: 'gestao-ub.html' },
+      { k: 'assento-bagagem',   e: '💺', l: 'Assento / Bagagem',  d: 'Add-on de voo já emitido',     go: 'assento-bagagem.html' },
+      { k: 'remarcacao',        e: '🔄', l: 'Remarcação / Reembolso', d: 'Mudar ou cancelar foguete', go: 'remarcacao-reembolso.html' },
+    ],
+
+    async buscar() {
+      if (this.busca.length < 2) { this.resultados = []; return; }
+      const q = this.busca.trim();
+      const qDigits = q.replace(/\D/g,'');
+      // busca por nome OU cpf (OR filter do Postgrest)
+      const url = new URL('https://nraxednchhjigwqaxbdu.supabase.co/rest/v1/foguete_contratantes');
+      url.searchParams.set('select', 'id,nome,sobrenome,cpf_cnpj,data_nascimento,tipo,telefone,email');
+      url.searchParams.set('ativo', 'eq.true');
+      const filtros = [`nome.ilike.*${q}*`, `sobrenome.ilike.*${q}*`];
+      if (qDigits.length >= 3) filtros.push(`cpf_cnpj.ilike.*${qDigits}*`);
+      url.searchParams.set('or', `(${filtros.join(',')})`);
+      url.searchParams.set('limit', '20');
+      try {
+        const r = await fetch(url, {
+          headers: {
+            'apikey': 'sb_publishable_IIf2iBiWlWCIcTyT9R6jug_RJVu6EjT',
+            'Authorization': 'Bearer sb_publishable_IIf2iBiWlWCIcTyT9R6jug_RJVu6EjT'
+          }
+        });
+        if (r.ok) this.resultados = await r.json();
+      } catch(e) { console.error(e); }
+    },
+
+    nomeCompleto(c) {
+      if (!c.nome) return '(sem nome)';
+      return (c.nome + ' ' + (c.sobrenome || '')).trim();
+    },
+    infoCliente(c) {
+      const partes = [];
+      if (c.cpf_cnpj) {
+        const d = c.cpf_cnpj.replace(/\D/g,'');
+        if (d.length === 11) partes.push(d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'));
+        else if (d.length === 14) partes.push(d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5'));
+        else partes.push(c.cpf_cnpj);
+      }
+      if (c.data_nascimento) {
+        const [y,m,d] = c.data_nascimento.split('-');
+        partes.push(`nasc. ${d}/${m}/${y}`);
+      }
+      return partes.join(' · ') || 'sem CPF cadastrado';
+    },
+
+    selecionar(c) {
+      this.contratanteSelecionado = c;
+      this.mostraSug = false;
+      this.busca = '';
+    },
+    limparContratante() {
+      this.contratanteSelecionado = null;
+      this.itemSel = '';
+    },
+
+    abrirCadastro() {
+      this.novo = { tipo: 'PF', nome: this.busca, sobrenome: '', cpfCnpj: '', dataNasc: '', telefone: '', email: '' };
+      this.mostraSug = false;
+      this.modalCad = true;
+    },
+    podeSalvarNovo() {
+      if (!this.novo.nome || !this.novo.cpfCnpj) return false;
+      const d = this.novo.cpfCnpj.replace(/\D/g,'');
+      if (this.novo.tipo === 'PF') return d.length === 11 && !!this.novo.dataNasc;
+      if (this.novo.tipo === 'PJ') return d.length === 14;
+      return false;
+    },
+    async salvarNovo() {
+      this.salvandoNovo = true;
+      const payload = {
+        tipo: this.novo.tipo,
+        nome: this.novo.nome.trim(),
+        sobrenome: this.novo.sobrenome?.trim() || null,
+        cpf_cnpj: this.novo.cpfCnpj.replace(/\D/g,''),
+        data_nascimento: this.novo.dataNasc || null,
+        telefone: this.novo.telefone?.trim() || null,
+        email: this.novo.email?.trim() || null,
+        ativo: true,
+      };
+      try {
+        const r = await fetch('https://nraxednchhjigwqaxbdu.supabase.co/rest/v1/foguete_contratantes', {
+          method: 'POST',
+          headers: {
+            'apikey': 'sb_publishable_IIf2iBiWlWCIcTyT9R6jug_RJVu6EjT',
+            'Authorization': 'Bearer sb_publishable_IIf2iBiWlWCIcTyT9R6jug_RJVu6EjT',
+            'Content-Type': 'application/json',
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify(payload)
+        });
+        if (r.ok) {
+          const [novo] = await r.json();
+          this.selecionar(novo);
+          this.modalCad = false;
+        } else {
+          alert('Erro ao salvar: ' + await r.text());
+        }
+      } catch(e) {
+        alert('Erro de rede: ' + e.message);
+      } finally {
+        this.salvandoNovo = false;
+      }
+    },
+
+    avancar() {
+      const item = this.items.find(i => i.k === this.itemSel);
+      if (!item) return;
+      const c = this.contratanteSelecionado;
+      const params = new URLSearchParams({
+        contratante_id: c.id,
+        contratante_nome: this.nomeCompleto(c),
+        cpf_cnpj: c.cpf_cnpj || '',
+        data_nasc: c.data_nascimento || '',
+        tipo: c.tipo || 'PF',
+      });
+      location.href = `${item.go}?${params.toString()}`;
+    },
+  };
+}
+</script>
+</body>
+</html>
