@@ -230,7 +230,7 @@
           </div>
           <div class="col-span-2"><label class="label">Valor sugerido (R)</label><input class="input" x-model.number="dadosPrint.valorSugerido" type="number" step="0.01"></div>
           <div class="col-span-2 text-xs text-gray-500">
-            Custo total RF = Tarifa + Tax.emb + RC = R$ <b x-text="fmt(custoRF())"></b>
+            Custo total RF = Tarifa + Tax.emb + RC + RAV = R$ <b x-text="fmt(custoRF())"></b>
           </div>
         </div>
 
@@ -255,7 +255,7 @@
           <div class="flex items-center justify-between">
             <div class="text-sm">
               <span class="font-semibold">Markup (AH) =</span>
-              R (R$ <span x-text="fmt(dadosPrint.valorSugerido||0)"></span>) − Custo RF (R$ <span x-text="fmt(custoRF())"></span>)
+              R (R$ <span x-text="fmt(dadosPrint.valorSugerido||0)"></span>) − (Tarifa + Tax.emb + RC + RAV) (R$ <span x-text="fmt(custoRF())"></span>)
               = <strong class="text-base" x-text="'R$ ' + fmt(markupSugerido())"></strong>
             </div>
           </div>
@@ -423,15 +423,15 @@
           </div>
 
           <div class="p-3 bg-purple-50 border border-purple-200 rounded-lg text-xs space-y-1">
-            <div class="font-semibold text-gray-700 mb-1">Markup (col AH) = R − Custo RF</div>
+            <div class="font-semibold text-gray-700 mb-1">Markup (col AH) = R − (Tarifa + Tax.emb + RC + RAV)</div>
             <div class="pl-3">+ R (cliente) = R$ <b x-text="fmt(R)"></b></div>
-            <div class="pl-3">− Custo RF (tarifa + tax.emb + RC) = R$ <b x-text="fmt(custoRF())"></b></div>
+            <div class="pl-3">− Custo RF (tarifa + tax.emb + RC + RAV) = R$ <b x-text="fmt(custoRF())"></b></div>
             <div class="border-t pt-2 mt-2">
               Markup = <b class="text-lg" style="color:var(--magenta)">R$ <span x-text="fmt(calcularMarkup())"></span></b>
             </div>
             <div class="text-gray-500 mt-3 pt-2 border-t text-[11px]">
-              RAV×AH, Incentivo e Z entram no Lucro Bruto (planilha calcula), não no Markup.
-              <div class="mt-1">RAV×AH = R$ <b x-text="fmt((dadosPrint.rav||0) * ahFactor())"></b> · Incentivo = R$ <b x-text="fmt(incentivo)"></b> · Z = R$ <b x-text="fmt(calcularZ())"></b></div>
+              Taxa adm, Incentivo e Z entram no Lucro Bruto (planilha calcula), não no Markup.
+              <div class="mt-1">Incentivo = R$ <b x-text="fmt(incentivo)"></b> · Z = R$ <b x-text="fmt(calcularZ())"></b></div>
             </div>
           </div>
         </div>
@@ -1446,7 +1446,10 @@ function fogueteApp() {
     },
 
     custoRF() {
-      return Number(((this.dadosPrint.tarifa||0) + (this.dadosPrint.taxEmbarque||0) + (this.dadosPrint.rc||0)).toFixed(2));
+      // Custo bruto cobrado pela RF: Tarifa + Tax.emb + RC + RAV.
+      // (A RAV depois volta pra UB como comissão, mas pra calcular Markup
+      //  usa-se o custo bruto cobrado — o que sobra pra UB é lucro.)
+      return Number(((this.dadosPrint.tarifa||0) + (this.dadosPrint.taxEmbarque||0) + (this.dadosPrint.rc||0) + (this.dadosPrint.rav||0)).toFixed(2));
     },
 
     calcularMarkup() {
@@ -1900,7 +1903,7 @@ function fogueteApp() {
         let AH = '';
         if (this.ai === 'Cliente') AH = 0;
         else {
-          const custoRF = Number(dp.tarifa || 0) + Number(dp.taxaEmbarque || 0) + Number(dp.rc || 0);
+          const custoRF = Number(dp.tarifa || 0) + Number(dp.taxaEmbarque || 0) + Number(dp.rc || 0) + Number(dp.rav || 0);
           AH = Number((R - custoRF).toFixed(2));
         }
         linha['AD NAC/INTERNAC'] = nac;

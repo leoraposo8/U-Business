@@ -272,8 +272,8 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
             </div>
           </div>
           <div>
-            <label class="label">CPF/CNPJ (col G) <span class="text-gray-400 text-xs">— opcional</span></label>
-            <input class="input" x-model="cpfCnpj" placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
+            <label class="label">CPF/CNPJ (col G) <span class="text-red-500">*</span></label>
+            <input class="input" x-model="cpfCnpj" required placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
           </div>
           <div>
             <label class="label">Hóspedes (col I) <span class="text-gray-400 text-xs">— opcional</span></label>
@@ -331,7 +331,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         <div class="mt-6 flex justify-between">
           <button class="btn btn-ghost" @click="step = 'P'">← Voltar</button>
           <button class="btn btn-primary"
-                  :disabled="!contratante || !hotel || !checkin || !checkout || checkout <= checkin || !qtdQuartos || (itemTipo === 'CRUZEIRO' ? (!origem || !destino) : !cidade)"
+                  :disabled="!contratante || !cpfCnpj || !hotel || !checkin || !checkout || checkout <= checkin || !qtdQuartos || (itemTipo === 'CRUZEIRO' ? (!origem || !destino) : !cidade)"
                   @click="step = 'H1'">Continuar →</button>
         </div>
       </div>
