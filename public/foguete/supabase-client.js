@@ -15,9 +15,10 @@ export const sb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 export async function getContratantes() {
   const { data, error } = await sb
     .from('foguete_contratantes')
-    .select('nome, cpf_cnpj')
+    .select('id, nome, sobrenome, cpf_cnpj, tipo, data_nascimento, telefone, email')
     .eq('ativo', true)
-    .order('nome');
+    .order('nome')
+    .limit(5000);
   if (error) { console.error('[getContratantes]', error); return []; }
   return data;
 }
@@ -200,7 +201,14 @@ export async function carregarListas(ctx) {
   // index.html usa baseClientes com objetos {nome, doc, agenciaParceira}
   if ('baseClientes' in ctx) {
     const contratantes = c.map(x => ({
-      nome: x.nome, doc: x.cpf_cnpj || '', agenciaParceira: false
+      id: x.id,
+      nome: (x.nome + ' ' + (x.sobrenome || '')).trim(),
+      doc: x.cpf_cnpj || '',
+      tipo: x.tipo || null,
+      dataNasc: x.data_nascimento || '',
+      telefone: x.telefone || '',
+      email: x.email || '',
+      agenciaParceira: false,
     }));
     const parceiros = f
       .filter(x => x.tipo === 'agencia_parceira')
