@@ -275,7 +275,12 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
             <label class="label">CPF/CNPJ (col G) <span class="text-red-500">*</span></label>
             <input class="input" x-model="cpfCnpj" required placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
           </div>
-          <div>
+          
+          <div x-show="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+            <label class="label">Data de nascimento <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(só PF, pro CRM)</span></label>
+            <input class="input" type="date" x-model="dataNasc" :required="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+          </div>
+<div>
             <label class="label">Hóspedes (col I) <span class="text-gray-400 text-xs">— opcional</span></label>
             <input class="input" x-model="hospedes" placeholder="Ex: Nelson Piquet, Maria Silva">
           </div>
@@ -331,7 +336,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         <div class="mt-6 flex justify-between">
           <button class="btn btn-ghost" @click="step = 'P'">← Voltar</button>
           <button class="btn btn-primary"
-                  :disabled="!contratante || !cpfCnpj || !hotel || !checkin || !checkout || checkout <= checkin || !qtdQuartos || (itemTipo === 'CRUZEIRO' ? (!origem || !destino) : !cidade)"
+                  :disabled="!contratante || !cpfCnpj || ((cpfCnpj || '').replace(/\D/g,'').length === 11 && !dataNasc) || !hotel || !checkin || !checkout || checkout <= checkin || !qtdQuartos || (itemTipo === 'CRUZEIRO' ? (!origem || !destino) : !cidade)"
                   @click="step = 'H1'">Continuar →</button>
         </div>
       </div>
@@ -808,7 +813,7 @@ function app() {
     semProposta: false,
 
     itemTipo: 'DIÁRIA DE HOSPEDAGEM',
-    contratante: '', cpfCnpj: '',
+    contratante: '', cpfCnpj: '', dataNasc: '',
     hospedes: '',
     cidade: '',
     origem: '',
@@ -930,7 +935,7 @@ function app() {
     reset() {
       Object.assign(this, {
         step: 0, itemTipo: 'DIÁRIA DE HOSPEDAGEM', proposta: null, semProposta: false,
-        contratante:'', cpfCnpj:'', hospedes:'', cidade:'', origem:'', destino:'', hotel:'', checkin:'', checkout:'', qtdQuartos:1,
+        contratante:'', cpfCnpj:'', dataNasc:'', hospedes:'', cidade:'', origem:'', destino:'', hotel:'', checkin:'', checkout:'', qtdQuartos:1,
         canal:'', quemPaga:'', fornecedorNome:'', ravAgencia:0, valorReservaTrend:0, custoSite:0, valorCobrado:0,
         pagamentos: [{ forma:'Pix', valor:0, taxaPct:2.49, vencimento:'', parcelas:1 }],
         origemMilhas:'', milheiroNome:'', quemPagouTaxas:'', contaMilhas:'', programaPontos:'',
@@ -1054,6 +1059,7 @@ function app() {
         'D ID Foguete': '',
         'E Contratante': this.contratante,
         'G CPF/CNPJ': this.cpfCnpj,
+        '_dataNascimento': this.dataNasc,
         'H Vendedor': 'Leo',
         'I Passageiro': this.hospedes,
         'J ITEM': this.itemTipo,
