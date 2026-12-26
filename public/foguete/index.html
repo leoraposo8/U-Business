@@ -69,14 +69,6 @@
         <h2 class="font-bold text-xl mb-1">Novo foguete</h2>
         <p class="text-sm text-gray-500 mb-6">Pergunta 0 — quem contrata e o que vai lançar?</p>
 
-        <label class="flex items-center gap-2 mb-6 p-3 bg-yellow-50 rounded-lg border border-yellow-200 cursor-pointer">
-          <input type="checkbox" x-model="controleInterno" class="w-4 h-4">
-          <div>
-            <div class="font-medium text-sm">Controle interno</div>
-            <div class="text-xs text-gray-600">Marcar se for ajuste interno (emissão+cancelamento no mesmo dia, contagem CPF, etc) — não vai pro cliente.</div>
-          </div>
-        </label>
-
         <!-- Contratante (col E) -->
         <label class="label">Contratante (col E)</label>
         <div x-show="!contratante.nome" class="relative mb-2">
