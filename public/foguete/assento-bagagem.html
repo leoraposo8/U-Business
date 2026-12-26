@@ -41,21 +41,16 @@
 <body>
 <div x-data="fluxoAB()" x-init="init()" class="min-h-screen">
 
-  <header class="border-b border-gray-200 sticky top-0 z-10 bg-white">
-    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full flex items-center justify-center text-white text-xl" style="background:linear-gradient(135deg,var(--roxo),var(--magenta))">🚀</div>
-        <div>
-          <h1 class="font-bold text-lg leading-none" style="color:var(--roxo)">Foguete · Assento / Bagagem</h1>
-          <p class="text-xs text-gray-500">U Business · demo</p>
-        </div>
+  <header class="bg-white border-b sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <div class="font-bold text-lg">Foguete 🚀 · Assento / Bagagem</div>
+        <div class="text-xs text-gray-500">U Business · demo</div>
       </div>
-      <div class="flex items-center gap-2">
-        <a href="index.html" class="btn btn-ghost">Emissão</a>
-        <a href="remarcacao-reembolso.html" class="btn btn-ghost">Remarc/Reemb</a>
-        <button class="btn btn-ghost" @click="verFila()">📋 Fila (<span x-text="filaPendentes().length"></span>)</button>
-        <button class="btn btn-ghost" @click="reset()">↺</button>
-        <button class="btn btn-primary" @click="debug=!debug" x-text="debug ? 'Esconder' : 'Debug'"></button>
+      <div class="flex gap-2 items-center">
+        <a href="index.html" class="btn btn-ghost text-xs">+ Novo foguete</a>
+        <button class="btn btn-ghost text-xs" @click="verFila()">📋 Fila (<span x-text="(fila||[]).length"></span>)</button>
+        <button class="btn btn-ghost text-xs" @click="reset()">↺</button>
       </div>
     </div>
   </header>

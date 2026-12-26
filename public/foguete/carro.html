@@ -39,15 +39,12 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
   <header class="bg-white border-b sticky top-0 z-20">
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
       <div>
-        <div class="font-bold text-lg">Foguete 🚀 · Locação de veículo</div>
+        <div class="font-bold text-lg">Foguete 🚀 · Carro</div>
         <div class="text-xs text-gray-500">U Business · demo</div>
       </div>
       <div class="flex gap-2 items-center">
-        <a href="index.html" class="text-xs text-purple-600 hover:underline">Emissão</a>
-        <a href="hospedagem.html" class="text-xs text-purple-600 hover:underline">Hospedagem</a>
-        <a href="rodo-trem.html" class="text-xs text-purple-600 hover:underline">Rodo/Trem</a>
-        <a href="assento-bagagem.html" class="text-xs text-purple-600 hover:underline">Assento/Bag</a>
-        <button class="btn btn-ghost text-xs" @click="verFila()">📋 Fila (<span x-text="filaPendentes().length"></span>)</button>
+        <a href="index.html" class="btn btn-ghost text-xs">+ Novo foguete</a>
+        <button class="btn btn-ghost text-xs" @click="verFila()">📋 Fila (<span x-text="(fila||[]).length"></span>)</button>
         <button class="btn btn-ghost text-xs" @click="reset()">↺</button>
       </div>
     </div>

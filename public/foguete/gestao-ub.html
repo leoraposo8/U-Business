@@ -40,13 +40,11 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
       <div>
         <div class="font-bold text-lg">Foguete 🚀 · Gestão UB</div>
-        <div class="text-xs text-gray-500">U Business · demo · item genérico</div>
+        <div class="text-xs text-gray-500">U Business · demo</div>
       </div>
       <div class="flex gap-2 items-center">
-        <a href="index.html" class="text-xs text-purple-600 hover:underline">Emissão</a>
-        <a href="hospedagem.html" class="text-xs text-purple-600 hover:underline">Hospedagem</a>
-        <a href="passeio-ingresso.html" class="text-xs text-purple-600 hover:underline">Passeio</a>
-        <button class="btn btn-ghost text-xs" @click="verFila()">📋 Fila (<span x-text="filaPendentes().length"></span>)</button>
+        <a href="index.html" class="btn btn-ghost text-xs">+ Novo foguete</a>
+        <button class="btn btn-ghost text-xs" @click="verFila()">📋 Fila (<span x-text="(fila||[]).length"></span>)</button>
         <button class="btn btn-ghost text-xs" @click="reset()">↺</button>
       </div>
     </div>
@@ -314,7 +312,10 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
             </div>
           </div>
 
-          <div class="text-xs text-gray-500 italic">Nº LOC/apólice/voucher (col L) é preenchido na EXECUÇÃO.</div>
+          <div>
+            <label class="label">LOC / apólice / voucher (col L) <span class="text-gray-400 text-xs">— opcional, pode preencher agora ou na execução</span></label>
+            <input class="input" x-model="locDemanda" placeholder="Ex: AB1234 · APL-001">
+          </div>
         </div>
 
         <div class="mt-6 flex justify-between">
@@ -774,6 +775,7 @@ function app() {
     cidade: '', origem: '', destino: '',
     atracao: '',
     dataPasseio: '',
+    locDemanda: '',
     dataFim: '',
     quantidade: 1,
 
@@ -882,8 +884,8 @@ function app() {
 
     reset() {
       Object.assign(this, {
-        step: 'P', proposta: null, semProposta: false,
-        obs:'', contratante:'', cpfCnpj:'', dataNasc:'', participantes:'', cidade:'', origem:'', destino:'', atracao:'', dataPasseio:'', dataFim:'', quantidade:1,
+        step: 'fila', proposta: null, semProposta: false,
+        obs:'', contratante:'', cpfCnpj:'', dataNasc:'', participantes:'', cidade:'', origem:'', destino:'', atracao:'', dataPasseio:'', dataFim:'', quantidade:1, locDemanda:'',
         canal:'', quemPaga:'', fornecedorNome:'', valorReservaTrend:0, ravAgencia:0, custoSite:0, valorCobrado:0,
         milhaMilheiro:0, milhaQtd:0, milhaTaxa:0, quemPagouTaxa:'', cartaoUsado:'',
         pagamentos: [{ forma:'Pix', valor:0, taxaPct:2.49, vencimento:'', parcelas:1 }],
@@ -1011,7 +1013,7 @@ function app() {
         'I Passageiro': this.participantes,
         'J ITEM': 'GESTÃO UB',
         'K QUANT': this.quantidade,
-        'L LOC': '(execução)',
+        'L LOC': this.locDemanda || '(execução)',
         'M Origem': this.origem || this.cidade,
         'N Destino': this.destino || this.origem || this.cidade,
         'O Cia': this.atracao,
