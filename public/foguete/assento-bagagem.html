@@ -219,9 +219,15 @@
           </button>
         </div>
 
-        <!-- Canal cia-direto: só CD e Fornecedor -->
+        <!-- Canal cia-direto: Cliente, CD ou Fornecedor -->
         <div x-show="canalPgto === 'cia-direto'" class="space-y-3">
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-3 gap-3">
+            <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
+                    :class="quemPaga === 'Cliente' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                    @click="quemPaga='Cliente'; fornecedorNome=''">
+              <div class="font-semibold">Cliente</div>
+              <div class="text-xs text-gray-500">Cartão do cliente direto no site</div>
+            </button>
             <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
                     :class="quemPaga === 'CD' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
                     @click="quemPaga='CD'; fornecedorNome=''">
