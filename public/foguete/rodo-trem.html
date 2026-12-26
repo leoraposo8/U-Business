@@ -30,7 +30,7 @@ input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 </style>
-  <script src="./contratante-url.js" defer></script>
+  <script src="./contratante-url.js"></script>
 </head>
 <body class="bg-gray-50">
 
@@ -699,20 +699,26 @@ function app() {
     execCheckin: '',
 
     async init() {
-      const _u = window.FogueteContratanteUrl && window.FogueteContratanteUrl.ler();
-      if (_u) {
-        this.contratante = _u.nome;
-        this.cpfCnpj = _u.cpfCnpjFmt;
-        this.dataNasc = _u.dataNasc;
-        this.contratanteId = _u.id;
-        this.contratanteFromUrl = true;
-      } else {
-        // Sem passo 0 -> volta pro index (contratante é obrigatório lá)
-        const _url = new URL(location.href);
-        const _execId = _url.searchParams.get('execId');
-        const _editId = _url.searchParams.get('editId');
-        if (!_execId && !_editId) { location.href = './index.html'; return; }
-      }
+      try {
+        const _u = window.FogueteContratanteUrl && window.FogueteContratanteUrl.ler();
+        if (_u) {
+          this.contratante = _u.nome;
+          this.cpfCnpj = _u.cpfCnpjFmt;
+          this.dataNasc = _u.dataNasc;
+          this.contratanteId = _u.id;
+          this.contratanteFromUrl = true;
+        } else {
+          // Sem passo 0 -> volta pro index (contratante é obrigatório lá)
+          const _url = new URL(location.href);
+          const _execId = _url.searchParams.get('execId');
+          const _editId = _url.searchParams.get('editId');
+          const _temParam = _url.searchParams.get('contratante_id');
+          if (!_execId && !_editId && !_temParam && window.FogueteContratanteUrl) {
+            location.href = './index.html';
+            return;
+          }
+        }
+      } catch (e) { console.warn('[contratante-url]', e); }
       this.recarregarFila();
       const url = new URL(window.location.href);
       const t = url.searchParams.get('itemTipo');
