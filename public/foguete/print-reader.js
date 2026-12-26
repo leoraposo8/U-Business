@@ -88,38 +88,38 @@
 
     if (campos.cia) patch.cia = toIata(campos.cia);
 
-    // Origem/destino: prioridade pra `rota` ("GRU ⇆ MDZ" / "GRU → FRA").
-    if (campos.rota) {
+    // Origem/destino: SEMPRE usa trechos (respeita open jaw).
+    // Fallback pra `rota` se trechos vier vazio.
+    const trechos = Array.isArray(campos.trechos) ? campos.trechos : [];
+    if (trechos.length > 0) {
+      const primeiro = trechos[0];
+      const ultimo = trechos[trechos.length - 1];
+      patch.origem = primeiro.origem || '';
+      if (trechos.length === 1) {
+        patch.destino = primeiro.destino || '';
+      } else if (ultimo.destino && primeiro.origem && ultimo.destino.toUpperCase() === primeiro.origem.toUpperCase()) {
+        // ida+volta (fecha no origem): destino = ponto final da ida (metade do array)
+        // em open jaw sem AEP→MDZ visível (2 trechos: GRU→AEP + MDZ→GRU), meio=1 → destino=AEP ✓
+        const meio = Math.ceil(trechos.length / 2);
+        const idaFim = trechos[meio - 1];
+        patch.destino = idaFim ? (idaFim.destino || '') : '';
+      } else {
+        // open jaw real (último.destino ≠ primeiro.origem) OU só ida com escalas → destino do último trecho da ida
+        patch.destino = ultimo.destino || '';
+      }
+      // Datas: ida = primeiro trecho; volta = último trecho se diferentes
+      patch.ida = ddmmaaToIso(primeiro.data);
+      if (trechos.length > 1 && ultimo.data !== primeiro.data) {
+        patch.volta = ddmmaaToIso(ultimo.data);
+      }
+    } else if (campos.rota) {
+      // Sem trechos: usa rota como fallback
       const r = String(campos.rota);
       const sep = /[\u21C6\u21C4\u21CC\u2194\u2192\u2190-]/;
       const parts = r.split(sep).map(s => s.trim()).filter(Boolean);
       if (parts.length >= 2) {
         patch.origem = parts[0];
         patch.destino = parts[1];
-      }
-    }
-
-    const trechos = Array.isArray(campos.trechos) ? campos.trechos : [];
-    if (trechos.length > 0) {
-      const primeiro = trechos[0];
-      const ultimo = trechos[trechos.length - 1];
-      // Origem/destino: se `rota` não deu, usa trechos
-      if (!patch.origem) patch.origem = primeiro.origem || '';
-      if (!patch.destino) {
-        if (trechos.length === 1) {
-          patch.destino = primeiro.destino || '';
-        } else if (ultimo.destino && primeiro.origem && ultimo.destino.toUpperCase() === primeiro.origem.toUpperCase()) {
-          const meio = Math.ceil(trechos.length / 2);
-          const idaFim = trechos[meio - 1];
-          patch.destino = idaFim ? (idaFim.destino || '') : '';
-        } else {
-          patch.destino = ultimo.destino || '';
-        }
-      }
-      // Datas: ida = primeiro trecho; volta = último trecho se diferentes
-      patch.ida = ddmmaaToIso(primeiro.data);
-      if (trechos.length > 1 && ultimo.data !== primeiro.data) {
-        patch.volta = ddmmaaToIso(ultimo.data);
       }
     }
 
