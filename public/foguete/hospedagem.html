@@ -258,29 +258,30 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         <p class="text-sm text-gray-500 mb-4">Passo H0 · hotel, datas, reserva</p>
 
         <div class="space-y-3">
-          <!-- Contratante do passo 0 (readonly) -->
-          <div x-show="contratanteFromUrl" class="p-3 bg-green-50 border border-green-200 rounded-lg">
-            <div class="flex items-center justify-between">
-              <div>
-                <div class="text-xs text-gray-500 uppercase tracking-wide">Contratante (col E)</div>
-                <div class="font-medium" x-text="contratante"></div>
-                <div class="text-xs text-gray-600 mt-1">
-                  <span x-text="cpfCnpj || '(sem CPF)'"></span>
-                  <span x-show="dataNasc" class="ml-2">· nasc. <span x-text="(dataNasc||'').split('-').reverse().join('/')"></span></span>
-                </div>
-              </div>
-              <button class="text-xs text-gray-500 hover:text-red-600" @click="window.FogueteContratanteUrl.trocar()">trocar</button>
-            </div>
-          </div>
           <!-- Contratante com autocomplete -->
-                        </template>
+          <div class="relative">
+            <label class="label">Contratante (col E)</label>
+            <input class="input" x-model="contratante" @focus="mostraSugContrat=true" @blur="setTimeout(()=>mostraSugContrat=false, 200)" placeholder="Digite pra buscar...">
+            <div x-show="mostraSugContrat && contratantesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
+              <template x-for="c in contratantesFiltrados()" :key="c">
+                <div class="p-2 hover:bg-purple-50 cursor-pointer text-sm" @mousedown="contratante=c; mostraSugContrat=false" x-text="c"></div>
+              </template>
             </div>
             <div x-show="mostraSugContrat && !contratantesFiltrados().length && contratante" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 p-2 text-sm">
               <div class="text-gray-500 mb-2">Não achou "<span x-text="contratante"></span>"</div>
               <button class="btn btn-primary w-full" @mousedown="cadastrarContratante()">+ Cadastrar novo contratante</button>
             </div>
           </div>
-                    <div>
+          <div>
+            <label class="label">CPF/CNPJ (col G) <span class="text-red-500">*</span></label>
+            <input class="input" x-model="cpfCnpj" required placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
+          </div>
+          
+          <div x-show="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+            <label class="label">Data de nascimento <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(só PF, pro CRM)</span></label>
+            <input class="input" type="date" x-model="dataNasc" :required="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+          </div>
+<div>
             <label class="label">Hóspedes (col I) <span class="text-gray-400 text-xs">— opcional</span></label>
             <input class="input" x-model="hospedes" placeholder="Ex: Nelson Piquet, Maria Silva">
           </div>
@@ -813,7 +814,7 @@ function app() {
     semProposta: false,
 
     itemTipo: 'DIÁRIA DE HOSPEDAGEM',
-    contratante: '', cpfCnpj: '', dataNasc: '', contratanteFromUrl: false, contratanteId: '',
+    contratante: '', cpfCnpj: '', dataNasc: '',
     hospedes: '',
     cidade: '',
     origem: '',
@@ -881,18 +882,6 @@ function app() {
           this.contratante = _u.nome;
           this.cpfCnpj = _u.cpfCnpjFmt;
           this.dataNasc = _u.dataNasc;
-          this.contratanteId = _u.id;
-          this.contratanteFromUrl = true;
-        } else {
-          // Sem passo 0 -> volta pro index (contratante é obrigatório lá)
-          const _url = new URL(location.href);
-          const _execId = _url.searchParams.get('execId');
-          const _editId = _url.searchParams.get('editId');
-          const _temParam = _url.searchParams.get('contratante_id');
-          if (!_execId && !_editId && !_temParam && window.FogueteContratanteUrl) {
-            location.href = './index.html';
-            return;
-          }
         }
       } catch (e) { console.warn('[contratante-url]', e); }
       // Carrega fila global compartilhada

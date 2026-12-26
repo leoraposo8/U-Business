@@ -238,7 +238,13 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </div>
 
           <!-- Contratante -->
-                        </template>
+          <div class="relative">
+            <label class="label">Contratante (col E)</label>
+            <input class="input" x-model="contratante" @focus="mostraSugContrat=true" @blur="setTimeout(()=>mostraSugContrat=false, 200)" placeholder="Digite pra buscar...">
+            <div x-show="mostraSugContrat && contratantesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
+              <template x-for="c in contratantesFiltrados()" :key="c">
+                <div class="p-2 hover:bg-purple-50 cursor-pointer text-sm" @mousedown="contratante=c; mostraSugContrat=false" x-text="c"></div>
+              </template>
             </div>
             <div x-show="mostraSugContrat && !contratantesFiltrados().length && contratante" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 p-2 text-sm">
               <div class="text-gray-500 mb-2">Não achou "<span x-text="contratante"></span>"</div>
@@ -247,7 +253,16 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </div>
 
           
-                    <div>
+          <div>
+            <label class="label">CPF/CNPJ (col G) <span class="text-red-500">*</span></label>
+            <input class="input" x-model="cpfCnpj" required placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
+          </div>
+
+          <div x-show="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+            <label class="label">Data de nascimento <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(só PF, pro CRM)</span></label>
+            <input class="input" type="date" x-model="dataNasc" :required="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+          </div>
+<div>
             <label class="label">Beneficiários (col I) <span class="text-gray-400 text-xs">— opcional</span></label>
             <input class="input" x-model="participantes" placeholder="Ex: João, Maria">
           </div>
@@ -740,7 +755,7 @@ function app() {
     obs: '',
     mostraSugObs: false,
     obsCadastrados: ['Early check in', 'Late check out', 'Pet', 'Seguro'],
-    contratante: '', cpfCnpj: '', dataNasc: '', contratanteFromUrl: false, contratanteId: '',
+    contratante: '', cpfCnpj: '', dataNasc: '',
     participantes: '',
     cidade: '', origem: '', destino: '',
     atracao: '',
@@ -789,18 +804,6 @@ function app() {
           this.contratante = _u.nome;
           this.cpfCnpj = _u.cpfCnpjFmt;
           this.dataNasc = _u.dataNasc;
-          this.contratanteId = _u.id;
-          this.contratanteFromUrl = true;
-        } else {
-          // Sem passo 0 -> volta pro index (contratante é obrigatório lá)
-          const _url = new URL(location.href);
-          const _execId = _url.searchParams.get('execId');
-          const _editId = _url.searchParams.get('editId');
-          const _temParam = _url.searchParams.get('contratante_id');
-          if (!_execId && !_editId && !_temParam && window.FogueteContratanteUrl) {
-            location.href = './index.html';
-            return;
-          }
         }
       } catch (e) { console.warn('[contratante-url]', e); }
       this.recarregarFila();

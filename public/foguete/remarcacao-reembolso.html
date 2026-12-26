@@ -54,7 +54,7 @@
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-full flex items-center justify-center text-white text-xl" style="background:linear-gradient(135deg,var(--roxo),var(--magenta))">🚀</div>
         <div>
-          <h1 class="font-bold text-lg leading-none" style="color:var(--roxo)">Foguete · Remarcação / Reembolso</h1>
+          <h1 class="font-bold text-lg leading-none" style="color:var(--roxo)">Foguete · <span x-text="item === 'REEMBOLSO' ? 'Reembolso' : 'Remarcação'"></span></h1>
           <p class="text-xs text-gray-500">U Business · demo v6</p>
         </div>
       </div>
@@ -1094,6 +1094,7 @@ function fluxoRE() {
       if (this.item === 'REEMBOLSO') seq.push('E1','E4');
       const i = seq.indexOf(this.step);
       if (i > 0) this.step = seq[i-1];
+      else if (i === 0) window.location.href = './index.html';
     },
 
     buscarLoc() {
