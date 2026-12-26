@@ -44,7 +44,7 @@
   <header class="bg-white border-b sticky top-0 z-20">
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
       <div>
-        <div class="font-bold text-lg">Foguete 🚀 · Assento / Bagagem</div>
+        <div class="font-bold text-lg">Foguete 🚀 · <span x-text="item === 'OUTROS - Bagagem' ? 'Bagagem' : (item === 'OUTROS - Assento' ? 'Assento' : 'Assento / Bagagem')"></span></div>
         <div class="text-xs text-gray-500">U Business · demo</div>
       </div>
       <div class="flex gap-2 items-center">
@@ -164,8 +164,8 @@
 
       <!-- A1 — Canal: cia direto (site) ou pela RF -->
       <div class="card p-6" x-show="step === 'A1'">
-        <h2 class="font-bold text-xl mb-1">Onde foi comprado?</h2>
-        <p class="text-sm text-gray-500 mb-6">Passo A1 · canal de compra (col AJ/AK da nova linha podem diferir da emissão original)</p>
+        <h2 class="font-bold text-xl mb-1">Onde SERÁ comprado?</h2>
+        <p class="text-sm text-gray-500 mb-6">Passo A1 · canal pré-selecionado pela emissão original — dá pra trocar</p>
 
         <div class="grid grid-cols-2 gap-3">
           <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
@@ -739,20 +739,17 @@ function fluxoAB() {
     aposA0() {
       const paxs = (this.linhaOriginal['I Passageiro']||'').split(/\s+e\s+|,\s*/).map(s=>s.trim()).filter(Boolean);
       this.paxList = paxs;
-      // AK=Consolidadora: pergunta A1 (canal) e A2 (quem paga).
-      // AK=Milhas / Site Direto: canal já é cia-direto (pula A1), mas A2 ainda pergunta CD ou Fornecedor.
+      // Pré-seleciona o canal com base no original, mas sempre mostra A1 pro usuário trocar pra Site direto.
       const akOrig = this.linhaOriginal['AK Tipo Compra'];
-      const pulaA1 = akOrig !== 'Consolidadora';
-      if (pulaA1) {
-        this.canalPgto = 'cia-direto';
-        // Em Milhas, default = AI herda (Silvio, sócio, etc). Usuário pode mudar pra Fornecedor.
+      this.canalPgto = akOrig === 'Consolidadora' ? 'rf' : 'cia-direto';
+      if (this.canalPgto === 'cia-direto') {
         const ai = this.linhaOriginal['AI Conta'];
         if (ai === 'CD' || ai === 'Fat' || ai === 'Cliente') this.quemPaga = ai;
         else { this.quemPaga = 'Fornecedor'; this.fornecedorNome = ai || ''; }
       }
       if (paxs.length <= 1) {
         this.paxSelecionados = [paxs[0]];
-        this.step = pulaA1 ? 'A2' : 'A1';
+        this.step = 'A1';  // sempre mostra tela de canal (Leo pode trocar pra site direto)
       } else {
         this.step = 'A0.1';
       }

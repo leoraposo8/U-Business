@@ -10,6 +10,7 @@
   <script type="module" src="./supabase-client.js"></script>
 <script src="./auth-gate.js" defer></script>
   <script src="./fila-global.js"></script>
+  <script src="./contratante-url.js"></script>
   <script src="./calc-lucro.js"></script>
   <style>
     :root { --roxo:#5B2D8E; --magenta:#C0186A; }
@@ -948,6 +949,14 @@ function fluxoRE() {
     veioDoIndex: false,
 
     async init() {
+      try {
+        const _u = window.FogueteContratanteUrl && window.FogueteContratanteUrl.ler();
+        if (_u) {
+          if (_u.proposta) this.proposta = _u.proposta;
+          if (_u.semProposta) this.semProposta = true;
+          this.veioDoIndex = true;
+        }
+      } catch (e) { console.warn('[contratante-url]', e); }
       this.recarregarFila();
       const url = new URL(window.location.href);
       const t = url.searchParams.get('itemTipo');
@@ -962,7 +971,7 @@ function fluxoRE() {
         else this.editarDemanda(it);
       } else if (t && ['REMARCAÇÃO','REEMBOLSO'].includes(t)) {
         this.item = t;
-        this.step = this.veioDoIndex ? 'R0' : 'P';
+        this.step = this.veioDoIndex ? 'R0' : 'fila';
       } else {
         this.step = 'fila';
       }
