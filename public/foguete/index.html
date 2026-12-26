@@ -1809,16 +1809,26 @@ function fogueteApp() {
 
     // Monta o valor da coluna I Passageiro juntando todos os pax conhecidos.
     // Prioriza passageiros_lista do OCR; senão this.bilhete.passageiro; senão dadosPrint.passageiros.
+    // Nomes em Title Case (preposições de/da/do minúsculas).
     montarPassageirosFinal() {
+      const titleCase = (s) => {
+        const low = new Set(['de','da','do','das','dos','e']);
+        return String(s || '').toLowerCase().replace(/\S+/g, (w, i) => {
+          if (i > 0 && low.has(w)) return w;
+          return w.charAt(0).toUpperCase() + w.slice(1);
+        }).trim();
+      };
       const lista = this.bilheteOcrCampos && Array.isArray(this.bilheteOcrCampos.passageiros_lista)
         ? this.bilheteOcrCampos.passageiros_lista : null;
+      let crus = [];
       if (lista && lista.length) {
-        const nomes = lista.map(p => String(p.nome || '').trim()).filter(Boolean);
-        if (nomes.length) return nomes.join(' / ');
+        crus = lista.map(p => String(p.nome || '').trim()).filter(Boolean);
+      } else if (this.bilhete && this.bilhete.passageiro) {
+        crus = String(this.bilhete.passageiro).split(/[,;\/]/).map(s => s.trim()).filter(Boolean);
+      } else if (this.dadosPrint && this.dadosPrint.passageiros) {
+        crus = String(this.dadosPrint.passageiros).split(/[,;\/]/).map(s => s.trim()).filter(Boolean);
       }
-      if (this.bilhete && this.bilhete.passageiro) return this.bilhete.passageiro;
-      if (this.dadosPrint && this.dadosPrint.passageiros) return this.dadosPrint.passageiros;
-      return '';
+      return crus.map(titleCase).join(' / ');
     },
 
     sugerirIncentivo() {
@@ -2355,20 +2365,24 @@ function fogueteApp() {
         const hasVolta = dp.volta || ocr.trechos.length > 1;
         // monta cada trecho detalhado
         ocr.trechos.forEach((t, i) => {
-          const rotulo = hasVolta ? (i === 0 ? 'IDA' : (i === ocr.trechos.length - 1 ? 'VOLTA' : '')) : '';
+          const rotulo = hasVolta ? (i === 0 ? 'IDA' : (i === ocr.trechos.length - 1 ? 'VOLTA' : '')) : (i === 0 ? 'IDA' : '');
+          // Voo: se t.voo já tem sigla da cia (ex "AR 1402"), usa direto; senão prefixa cia
+          let vooStr = String(t.voo || '').trim();
+          if (vooStr && !/^[A-Z]{2}\s/.test(vooStr)) vooStr = `${t.cia || dp.cia || ''} ${vooStr}`.trim();
+          if (!vooStr) vooStr = `Voo ${t.cia || dp.cia || ''}`.trim();
           trechos.push({
             rotulo,
             data_extenso: dataExt(t.data) || t.data || '',
             n_trechos: '1 trecho',
             saida_hora: t.partida || '',
             saida_data: dataIso(t.data),
-            saida_cidade: t.origem || '',
+            saida_cidade: t.origem_cidade || t.origem || '',
             saida_code: t.origem || '',
-            voo: `${t.cia || dp.cia || ''} ${t.voo || ''}`.trim(),
+            voo: vooStr,
             duracao: t.duracao || '',
             conexao: t.conexao || 'Direto',
             cabine: t.classe || 'Econômica',
-            chegada_cidade: t.destino || '',
+            chegada_cidade: t.destino_cidade || t.destino || '',
             chegada_code: t.destino || '',
             chegada_hora: (t.chegada || '').replace(/\s*\+\d+$/, ''),
             chegada_data: dataIso(t.data),
@@ -2409,17 +2423,17 @@ function fogueteApp() {
         ? ocr.passageiros_lista : null;
       if (listaOcr) {
         listaOcr.forEach(p => {
+          const bags = Array.isArray(p.bagagem) ? p.bagagem.filter(Boolean) : [];
           passageiros.push({
             nome: String(p.nome || 'A CONFIRMAR').toUpperCase(),
             eticket: '',
-            ida: { assento: '', posicao: '', bagagem: [] },
-            volta: dp.volta ? { assento: '', posicao: '', bagagem: [] } : null,
+            ida: { assento: p.assento || '', posicao: '', bagagem: bags },
+            volta: dp.volta ? { assento: p.assento || '', posicao: '', bagagem: bags } : null,
           });
         });
       } else {
         const nomes = String(passageiroNome).split(/[,;\/]/).map(s => s.trim()).filter(Boolean);
         for (let i = 0; i < qtd; i++) {
-          // Só duplica nome se o print só trouxe um — demais ficam "A CONFIRMAR"
           const nome = nomes[i] || (i === 0 ? (nomes[0] || 'PASSAGEIRO') : 'A CONFIRMAR');
           passageiros.push({
             nome: String(nome).toUpperCase(),
