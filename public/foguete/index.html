@@ -1519,7 +1519,22 @@ function fogueteApp() {
     aplicarCamposOcr(campos) {
       if (!window.FoguetePrintReader || !campos) return;
       console.log('[aplicarCamposOcr] campos recebidos:', JSON.parse(JSON.stringify(campos)));
-      const paxAtual = (this.pax && this.pax.length) || this.dadosPrint.quant || 1;
+      let paxAtual = (this.pax && this.pax.length) || this.dadosPrint.quant || 1;
+      // Bilhete eletronico: valores por pax. Pergunta o total e multiplica.
+      if (campos.por_pax === true || campos.tipo_print === 'bilhete') {
+        let paxTotal = paxAtual;
+        if (paxAtual < 2) {
+          const resp = window.prompt('Bilhete eletrônico detectado (valores de 1 pax). Quantos passageiros no TOTAL da reserva?', '1');
+          paxTotal = Math.max(1, parseInt(resp, 10) || 1);
+        }
+        // multiplica tarifa, taxas, rav antes de passar pro conversor
+        if (campos.tarifa != null) campos = { ...campos, tarifa: Number(campos.tarifa) * paxTotal };
+        if (campos.taxas != null) campos = { ...campos, taxas: Number(campos.taxas) * paxTotal };
+        campos.qtd_adt = paxTotal;
+        campos.qtd_chd = 0; campos.qtd_inf = 0;
+        paxAtual = paxTotal;
+        console.log('[aplicarCamposOcr] bilhete × ' + paxTotal + ' pax');
+      }
       const patch = window.FoguetePrintReader.camposParaDadosPrint(campos, paxAtual);
       console.log('[aplicarCamposOcr] patch:', patch);
       // LIMPA todos os campos que vêm do print (inclusive loc, pra não misturar com demo)
