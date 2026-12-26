@@ -761,7 +761,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 <script>
 function app() {
   return {
-    step: 'P',
+    step: 'fila',
     item: 'GESTÃO UB',
     proposta: null,
     semProposta: false,
@@ -835,6 +835,12 @@ function app() {
         if (it.modulo !== 'gestao-ub.html') { window.fogueteFilaGlobal.abrirEm(it, execId ? 'exec' : 'edit'); return; }
         if (execId) this.executar(it);
         else this.editar(it);
+      } else if (this.veioDoIndex) {
+        // Veio do passo 0 do index — pula a tela de proposta (já foi lá)
+        this.step = 'T0';
+      } else {
+        // Abriu gestao-ub direto, sem passar pelo passo 0 — manda pra fila (segura)
+        this.step = 'fila';
       }
       this.$watch('valorCobrado', (v) => {
         if (this.pagamentos.length === 1 && this.pagamentos[0].forma === 'Pix') {

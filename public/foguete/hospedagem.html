@@ -248,7 +248,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         </label>
         <div class="mt-6 flex justify-between">
           <button class="btn btn-ghost" @click="veioDoIndex ? location.href='index.html' : step = 0" x-text="veioDoIndex ? '← Outro tipo (passagem, carro, etc)' : '← Voltar'"></button>
-          <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="step = 'H0'">Continuar →</button>
+          <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="step = 'H1'">Continuar →</button>
         </div>
       </div>
 
@@ -349,10 +349,10 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         </div>
 
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="step = 'P'">← Voltar</button>
+          <button class="btn btn-ghost" @click="step = 'H1'">← Voltar</button>
           <button class="btn btn-primary"
                   :disabled="!contratante || !cpfCnpj || ((cpfCnpj || '').replace(/\D/g,'').length === 11 && !dataNasc) || !hotel || !checkin || !checkout || checkout <= checkin || !qtdQuartos || (itemTipo === 'CRUZEIRO' ? (!origem || !destino) : !cidade)"
-                  @click="step = 'H1'">Continuar →</button>
+                  @click="step = 'H2'">Continuar →</button>
         </div>
       </div>
 
@@ -381,8 +381,8 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </button>
         </div>
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="step = 'H0'">← Voltar</button>
-          <button class="btn btn-primary" :disabled="!canal" @click="step = 'H2'">Continuar →</button>
+          <button class="btn btn-ghost" @click="step = 'P'">← Voltar</button>
+          <button class="btn btn-primary" :disabled="!canal" @click="step = 'H0'">Continuar →</button>
         </div>
       </div>
 
@@ -499,7 +499,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         </div>
 
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="step = 'H1'">← Voltar</button>
+          <button class="btn btn-ghost" @click="step = 'H0'">← Voltar</button>
           <button class="btn btn-primary"
                   :disabled="canal !== 'milhas' ? (!quemPaga || (quemPaga==='Fornecedor' && !fornecedorNome)) : (!origemMilhas || (origemMilhas==='milheiro' && (!milheiroNome || !quemPagouTaxas)) || (origemMilhas==='mutuo' && !contaMilhas))"
                   @click="step = 'H3'">Continuar →</button>
@@ -920,7 +920,7 @@ function app() {
         else this.editar(it);
       } else if (t && ['DIÁRIA DE HOSPEDAGEM','PACOTE','CRUZEIRO'].includes(t)) {
         this.itemTipo = t;
-        this.step = this.veioDoIndex ? 'H0' : 'P';
+        this.step = this.veioDoIndex ? 'H1' : 'P';
       } else {
         // Sem itemTipo e sem id → vai pra fila
         this.step = 'fila';
