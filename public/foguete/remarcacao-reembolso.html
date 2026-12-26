@@ -279,8 +279,8 @@
           <div class="text-xs text-gray-600 mt-1">Cartão do cliente na RF — não existe markup, o cliente paga exatamente o custo.</div>
         </div>
 
-        <!-- Incentivo -->
-        <div class="mt-4">
+        <!-- Incentivo (só pra Consolidadora — Milhas e Site direto não têm) -->
+        <div class="mt-4" x-show="linhaOriginal && linhaOriginal['AK Tipo Compra'] === 'Consolidadora'">
           <label class="label">Incentivo % <span class="text-gray-400">(sobre a diferença de tarifa)</span></label>
           <div class="flex items-center gap-2">
             <input class="input" type="number" x-model.number="incentivoPct" step="0.1" placeholder="0" style="max-width:120px">
@@ -1106,13 +1106,8 @@ function fluxoRE() {
       // monta lista pax
       const paxs = (this.linhaOriginal['I Passageiro']||'').split(/\s+e\s+|,\s*/).map(s => s.trim()).filter(Boolean);
       this.paxList = paxs;
-      // se só 1 pax, pula R0.1
-      if (paxs.length <= 1) {
-        this.escopoPax = 'todos';
-        this.afterEscopo();
-      } else {
-        this.step = 'R0.1';
-      }
+      // sempre mostra R0.1 (split) — Leo quer passo consistente, mesmo com 1 pax
+      this.step = 'R0.1';
     },
     aposR01() {
       this.afterEscopo();
