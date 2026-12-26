@@ -5,6 +5,7 @@
   "rewrites": [
     { "source": "/proposta-api/gerar-proposta", "destination": "/api/gerar-proposta" },
     { "source": "/proposta-api/interpretar-print", "destination": "/api/interpretar-print" },
+    { "source": "/proposta-api/gerar-bilhete", "destination": "/api/gerar-bilhete" },
 
     { "source": "/((?!api/|foguete/|landing/).*)", "destination": "/index.html" }
   ],
