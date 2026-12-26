@@ -231,8 +231,12 @@
         <div class="mb-4"
              x-init="$nextTick(() => {
                if (!window.FoguetePrintReader) return;
-               const self = this;
-               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => self.limparDadosPrint(), onCampos: (c) => self.aplicarCamposOcr(c), label: 'Clique aqui, arraste, ou cole com Ctrl+V em qualquer lugar da tela' });
+               const getD = () => Alpine.$data(document.querySelector('[x-data]'));
+               const dz = window.FoguetePrintReader.montarDropzone({
+                 onInicio: () => { const d = getD(); if (d && d.limparDadosPrint) d.limparDadosPrint(); },
+                 onCampos: (c) => { const d = getD(); if (d && d.aplicarCamposOcr) d.aplicarCamposOcr(c); },
+                 label: 'Clique aqui, arraste, ou cole com Ctrl+V em qualquer lugar da tela'
+               });
                $el.appendChild(dz);
                window._foguetePrintReaderDz = dz;
                if (!window._foguetePasteInstalled) {
@@ -667,8 +671,12 @@
         <div class="mb-4"
              x-init="$nextTick(() => {
                if (!window.FoguetePrintReader) return;
-               const self = this;
-               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => self.limparBilhete(), onCampos: (c) => self.aplicarCamposOcrBilhete(c), label: 'Ler bilhete emitido: clique, arraste, ou Ctrl+V' });
+               const getD = () => Alpine.$data(document.querySelector('[x-data]'));
+               const dz = window.FoguetePrintReader.montarDropzone({
+                 onInicio: () => { const d = getD(); if (d && d.limparBilhete) d.limparBilhete(); },
+                 onCampos: (c) => { const d = getD(); if (d && d.aplicarCamposOcrBilhete) d.aplicarCamposOcrBilhete(c); },
+                 label: 'Ler bilhete emitido: clique, arraste, ou Ctrl+V'
+               });
                $el.appendChild(dz);
                window._fogueteBilheteDz = dz;
                if (!window._fogueteBilhetePaste) {
