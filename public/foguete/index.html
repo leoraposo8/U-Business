@@ -125,7 +125,7 @@
         </div>
 
         <label class="label">ITEM (col J)</label>
-        <select class="input" x-model="item" @change="irParaFluxo()">
+        <select class="input" x-model="item">
           <option value="">— escolha —</option>
           <option value="PASSAGEM AÉREA">PASSAGEM AÉREA</option>
           <option value="DIÁRIA DE HOSPEDAGEM">DIÁRIA DE HOSPEDAGEM</option>
@@ -143,7 +143,7 @@
         </select>
 
         <div class="mt-6 flex justify-end">
-          <button class="btn btn-primary" :disabled="!item || precisaCompletarContratante()" @click="next()">Continuar →</button>
+          <button class="btn btn-primary" :disabled="!item || precisaCompletarContratante()" @click="continuar()">Continuar →</button>
         </div>
       </div>
 
@@ -1817,6 +1817,23 @@ function fogueteApp() {
       return Number(z.toFixed(2));
     },
 
+    continuar() {
+      if (this.precisaCompletarContratante() || !this.item) return;
+      if (this.item === 'PASSAGEM AÉREA') { this.next(); return; }
+      this.irParaFluxo();
+    },
+
+    paramsContratante() {
+      const p = new URLSearchParams();
+      if (this.contratante.id) p.set('contratante_id', this.contratante.id);
+      if (this.contratante.nome) p.set('contratante_nome', this.contratante.nome);
+      if (this.contratante.doc) p.set('cpf_cnpj', this.contratante.doc);
+      if (this.contratante.dataNasc) p.set('data_nasc', this.contratante.dataNasc);
+      if (this.contratante.tipo) p.set('tipo', this.contratante.tipo);
+      if (this.controleInterno) p.set('controle_interno', '1');
+      return p.toString();
+    },
+
     irParaFluxo() {
       const rotas = {
         'DIÁRIA DE HOSPEDAGEM': 'hospedagem.html?itemTipo=DIÁRIA DE HOSPEDAGEM',
@@ -1833,10 +1850,11 @@ function fogueteApp() {
         'REEMBOLSO': 'remarcacao-reembolso.html?itemTipo=REEMBOLSO'
       };
       if (rotas[this.item]) {
-        // encodeURI pra caracteres acentuados em querystring (PACOTE, CRUZEIRO funcionam direto; HOSPEDAGEM tem Á)
-        window.location.href = encodeURI(rotas[this.item]);
+        const base = encodeURI(rotas[this.item]);
+        const sep = base.includes('?') ? '&' : '?';
+        const extras = this.paramsContratante();
+        window.location.href = base + (extras ? sep + extras : '');
       } else if (this.item === 'PASSAGEM AÉREA') {
-        // Auto-avança pra próxima etapa
         this.next();
       }
     },

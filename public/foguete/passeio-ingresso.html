@@ -30,6 +30,7 @@ input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 </style>
+  <script src="./contratante-url.js" defer></script>
 </head>
 <body class="bg-gray-50">
 
@@ -235,7 +236,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 
         <div class="space-y-3">
           <!-- Contratante -->
-          <div class="relative">
+          <div class="relative" x-show="!contratanteFromUrl">
             <label class="label">Contratante (col E)</label>
             <input class="input" x-model="contratante" @focus="mostraSugContrat=true" @blur="setTimeout(()=>mostraSugContrat=false, 200)" placeholder="Digite pra buscar...">
             <div x-show="mostraSugContrat && contratantesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
@@ -250,12 +251,12 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </div>
 
           
-          <div>
+          <div x-show="!contratanteFromUrl">
             <label class="label">CPF/CNPJ (col G) <span class="text-red-500">*</span></label>
             <input class="input" x-model="cpfCnpj" required placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
           </div>
 
-          <div x-show="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+          <div x-show="!contratanteFromUrl && (cpfCnpj || '').replace(/\D/g,'').length === 11">
             <label class="label">Data de nascimento <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(só PF, pro CRM)</span></label>
             <input class="input" type="date" x-model="dataNasc" :required="(cpfCnpj || '').replace(/\D/g,'').length === 11">
           </div>
@@ -586,7 +587,7 @@ function app() {
     proposta: null,
     semProposta: false,
 
-    contratante: '', cpfCnpj: '', dataNasc: '',
+    contratante: '', cpfCnpj: '', dataNasc: '', contratanteFromUrl: false, contratanteId: '',
     participantes: '',
     cidade: '',
     atracao: '',
@@ -620,6 +621,14 @@ function app() {
     execComprovante: null,
 
     async init() {
+      const _u = window.FogueteContratanteUrl && window.FogueteContratanteUrl.ler();
+      if (_u) {
+        this.contratante = _u.nome;
+        this.cpfCnpj = _u.cpfCnpjFmt;
+        this.dataNasc = _u.dataNasc;
+        this.contratanteId = _u.id;
+        this.contratanteFromUrl = true;
+      }
       this.item = 'PASSEIO';
       this.recarregarFila();
       const url = new URL(window.location.href);
