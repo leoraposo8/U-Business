@@ -41,7 +41,9 @@
         throw new Error(msg);
       }
       const data = await res.json();
-      console.log('[print-reader] campos', data.campos);
+      // Serializa pra forçar o console a mostrar os valores (não só a referência)
+      try { console.log('[print-reader] campos', JSON.stringify(data.campos, null, 2)); }
+      catch { console.log('[print-reader] campos', data.campos); }
       return data.campos || {};
     } catch (e) {
       if (e.name === 'AbortError') throw new Error('Timeout (>90s)');
