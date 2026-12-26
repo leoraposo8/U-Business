@@ -64,6 +64,15 @@ export async function atualizarContratanteDoc(nome, cpf_cnpj) {
   if (error) console.error('[atualizarContratanteDoc]', error);
 }
 
+export async function atualizarContratante(id, campos) {
+  if (!id || !campos || !Object.keys(campos).length) return;
+  const { error } = await sb
+    .from('foguete_contratantes')
+    .update(campos)
+    .eq('id', id);
+  if (error) console.error('[atualizarContratante]', error);
+}
+
 export async function criarContratante({ nome, cpf_cnpj }) {
   if (!nome) return null;
   const { data, error } = await sb
@@ -277,7 +286,7 @@ window.fogueteSb = {
   sb,
   getContratantes, getFornecedores, getCartoesUb, getItensPp,
   carregarListas, esperarSupabase,
-  atualizarContratanteDoc, criarContratante,
+  atualizarContratanteDoc, atualizarContratante, criarContratante,
   salvarLancamento, listarLancamentos,
   montarPayload
 };

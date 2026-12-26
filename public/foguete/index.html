@@ -106,15 +106,22 @@
             </label>
           </div>
         </div>
-        <div x-show="contratante.nome" class="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between">
-          <div>
+        <div x-show="contratante.nome" class="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+          <div class="flex items-center justify-between mb-2">
             <div class="font-medium text-sm" x-text="contratante.nome"></div>
-            <div class="text-xs text-gray-500">
-              <span x-text="contratante.doc || '(sem CPF)'"></span>
-              <span x-show="contratante.dataNasc" class="ml-2">· nasc. <span x-text="(contratante.dataNasc||'').split('-').reverse().join('/')"></span></span>
+            <button class="text-xs text-gray-500 hover:text-red-600" @click="limparContratante()">trocar</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs text-gray-600">CPF / CNPJ <span class="text-red-500">*</span></label>
+              <input class="input mt-1" placeholder="123.456.789-00 ou 01.234.567/0001-89" x-model="contratante.doc" @blur="salvarDocContratante()">
+            </div>
+            <div x-show="(contratante.doc||'').replace(/\D/g,'').length === 11">
+              <label class="text-xs text-gray-600">Data nascimento <span class="text-red-500">*</span></label>
+              <input type="date" class="input mt-1" x-model="contratante.dataNasc" @blur="salvarDataNascContratante()">
             </div>
           </div>
-          <button class="text-xs text-gray-500 hover:text-red-600" @click="limparContratante()">trocar</button>
+          <div x-show="precisaCompletarContratante()" class="text-xs text-orange-600 mt-2">⚠ Complete os dados obrigatórios pra continuar</div>
         </div>
 
         <label class="label">ITEM (col J)</label>
@@ -136,7 +143,7 @@
         </select>
 
         <div class="mt-6 flex justify-end">
-          <button class="btn btn-primary" :disabled="!item || !contratante.nome || !contratante.doc" @click="next()">Continuar →</button>
+          <button class="btn btn-primary" :disabled="!item || precisaCompletarContratante()" @click="next()">Continuar →</button>
         </div>
       </div>
 
@@ -1716,15 +1723,40 @@ function fogueteApp() {
       this.novoCliente = false;
     },
 
+    precisaCompletarContratante() {
+      if (!this.contratante.nome) return true;
+      const d = (this.contratante.doc || '').replace(/\D/g,'');
+      if (d.length !== 11 && d.length !== 14) return true; // CPF ou CNPJ válido
+      if (d.length === 11 && !this.contratante.dataNasc) return true; // PF exige data_nasc
+      return false;
+    },
+
+    async salvarDataNascContratante() {
+      if (!this.contratante.nome || !this.contratante.dataNasc) return;
+      const existia = this.baseClientes.find(c => c.nome === this.contratante.nome);
+      if (!existia || !existia.id) return;
+      if (existia.dataNasc === this.contratante.dataNasc) return;
+      try {
+        const sb = await window.esperarFogueteSb();
+        await sb.atualizarContratante(existia.id, { data_nascimento: this.contratante.dataNasc });
+        existia.dataNasc = this.contratante.dataNasc;
+      } catch (e) { console.warn('salvarDataNascContratante', e); }
+    },
+
     async salvarDocContratante() {
       // Grava doc no DB se o contratante existe na base e o valor mudou
       if (!this.contratante.nome || !this.contratante.doc) return;
-      const existia = this.baseClientes.find(c => c.nome === this.contratante.nome);
-      if (existia && existia.doc !== this.contratante.doc) {
+      const digits = this.contratante.doc.replace(/\D/g,'');
+      if (digits.length !== 11 && digits.length !== 14) return;
+      const existia = this.contratante.id
+        ? this.baseClientes.find(c => c.id === this.contratante.id)
+        : this.baseClientes.find(c => c.nome === this.contratante.nome);
+      if (existia && existia.id && existia.doc !== digits) {
         try {
           const sb = await window.esperarFogueteSb();
-          await sb.atualizarContratanteDoc(this.contratante.nome, this.contratante.doc);
-          existia.doc = this.contratante.doc;
+          await sb.atualizarContratante(existia.id, { cpf_cnpj: digits });
+          existia.doc = digits;
+          this.contratante.doc = digits;
         } catch (e) { console.warn('salvarDocContratante', e); }
       }
     },
