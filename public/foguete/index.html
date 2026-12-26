@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
   <script src="./supabase-wait.js"></script>
+  <script src="./print-reader.js"></script>
   <script type="module" src="./supabase-client.js"></script>
 <script src="./auth-gate.js" defer></script>
   <script src="./fila-global.js"></script>
@@ -227,12 +228,14 @@
         <h2 class="font-bold text-xl mb-1">Upload do print</h2>
         <p class="text-sm text-gray-500 mb-6">A2 · Reserva/cotação da consolidadora, ou print do voo</p>
 
-        <div class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center mb-4 cursor-pointer hover:border-purple-400"
-             @click="simulateOcr()">
-          <div class="text-4xl mb-2">📎</div>
-          <div class="font-medium text-sm">Arraste o arquivo aqui ou clique</div>
-          <div class="text-xs text-gray-500 mt-1">PNG, JPG, PDF · demo: clique pra simular OCR</div>
+        <div class="mb-4"
+             x-init="$nextTick(() => { if (window.FoguetePrintReader) { const dz = window.FoguetePrintReader.montarDropzone({ onCampos: (c) => aplicarCamposOcr(c), label: 'Ler print da reserva (RF): clique aqui, cole (Ctrl+V) ou arraste' }); $el.appendChild(dz); if (!window._foguetePasteInstalled) { window._foguetePasteInstalled = true; window.FoguetePrintReader.installPasteGlobal((f) => { if (document.querySelector('[x-data]') && Alpine.$data(document.querySelector('[x-data]')).step === 'A2') { dz._ler(f); } }); } } })">
+          <!-- dropzone injetada via JS -->
         </div>
+        <details class="mb-3 text-xs text-gray-500">
+          <summary class="cursor-pointer">demo (simular OCR sem print real)</summary>
+          <button type="button" class="mt-2 text-purple-700 underline" @click="simulateOcr()">preencher com print de teste</button>
+        </details>
 
         <div class="grid grid-cols-2 gap-3">
           <div><label class="label">Cia (O)</label><input class="input" x-model="dadosPrint.cia" placeholder="AD / G3 / LA / JJ"></div>
@@ -1494,6 +1497,33 @@ function fogueteApp() {
     markupSugerido() {
       // na tela A2 ainda não existe R; usa valor sugerido
       return Number(((this.dadosPrint.valorSugerido || 0) - this.custoRF()).toFixed(2));
+    },
+
+    // Aplica os `campos` retornados pela IA (interpretar-print) no dadosPrint.
+    // Preserva o que já estava preenchido (LOC, RC, RAV manual).
+    aplicarCamposOcr(campos) {
+      if (!window.FoguetePrintReader || !campos) return;
+      const paxAtual = (this.pax && this.pax.length) || this.dadosPrint.quant || 1;
+      const patch = window.FoguetePrintReader.camposParaDadosPrint(campos, paxAtual);
+      // merge preservando o que já tinha
+      Object.keys(patch).forEach(k => {
+        if (patch[k] != null && patch[k] !== '') {
+          this.dadosPrint[k] = patch[k];
+        }
+      });
+      // Deduz NAC/INTERNAC pelo destino (heurística básica)
+      if (!this.nacInternacFixed && this.dadosPrint.destino) {
+        const dst = String(this.dadosPrint.destino).toUpperCase();
+        const nacionais = ['GRU','CGH','VCP','SDU','GIG','BSB','CNF','POA','CWB','FOR','REC','SSA','MAO','BEL','NAT','FLN','MCZ','AJU','VIX','GYN','CGB'];
+        this.dadosPrint.nacInternac = nacionais.includes(dst) ? 'NAC' : 'INTERNAC';
+      }
+      // R sugerido = tarifa + taxas (sem RAV, sem markup — Leo preenche depois)
+      if (this.dadosPrint.tarifa != null) {
+        const soma = (this.dadosPrint.tarifa || 0) + (this.dadosPrint.taxEmbarque || 0);
+        this.dadosPrint.valorSugerido = Number(soma.toFixed(2));
+        this.R = this.dadosPrint.valorSugerido;
+        if (!this.formas || !this.formas.length) this.formas = [{tipo:'Pix', valor: this.R}];
+      }
     },
 
     simulateOcr() {
