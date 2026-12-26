@@ -51,50 +51,94 @@
     }
   }
 
+  // Mapeia nome/alias da cia pro código IATA (col O da planilha).
+  // Lista baseada nos casos reais vistos na planilha + aliases de IA.
+  const CIA_IATA = {
+    'LATAM': 'LA', 'LATAM AIRLINES': 'LA', 'JJ': 'LA', 'LA': 'LA',
+    'GOL': 'G3', 'G3': 'G3',
+    'AZUL': 'AD', 'AD': 'AD',
+    'COPA': 'CM', 'CM': 'CM',
+    'TAP': 'TP', 'TP': 'TP',
+    'IBERIA': 'IB', 'IB': 'IB',
+    'AMERICAN': 'AA', 'AMERICAN AIRLINES': 'AA', 'AA': 'AA',
+    'UNITED': 'UA', 'UNITED AIRLINES': 'UA', 'UA': 'UA',
+    'DELTA': 'DL', 'DL': 'DL',
+    'AIR FRANCE': 'AF', 'AF': 'AF',
+    'KLM': 'KL', 'KL': 'KL',
+    'LUFTHANSA': 'LH', 'LH': 'LH',
+    'BRITISH AIRWAYS': 'BA', 'BA': 'BA',
+    'EMIRATES': 'EK', 'EK': 'EK',
+    'QATAR': 'QR', 'QATAR AIRWAYS': 'QR', 'QR': 'QR',
+    'TURKISH': 'TK', 'TURKISH AIRLINES': 'TK', 'TK': 'TK',
+    'AEROLINEAS ARGENTINAS': 'AR', 'AR': 'AR',
+    'AVIANCA': 'AV', 'AV': 'AV',
+  };
+  function toIata(nome) {
+    if (!nome) return '';
+    const k = String(nome).toUpperCase().trim();
+    return CIA_IATA[k] || nome;
+  }
+
   // Converte os `campos` da IA pro formato dadosPrint do index (step A2).
-  // paxCount: se != null, usa pra decidir se tem volta.
   function camposParaDadosPrint(campos, paxCount) {
     const patch = {};
     if (!campos) return patch;
 
-    if (campos.cia) patch.cia = campos.cia;
+    if (campos.cia) patch.cia = toIata(campos.cia);
+
+    // Origem/destino: prioridade pra `rota` ("GRU ⇆ MDZ" / "GRU → FRA").
+    if (campos.rota) {
+      const r = String(campos.rota);
+      const sep = /[\u21C6\u21C4\u21CC\u2194\u2192\u2190-]/;
+      const parts = r.split(sep).map(s => s.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        patch.origem = parts[0];
+        patch.destino = parts[1];
+      }
+    }
 
     const trechos = Array.isArray(campos.trechos) ? campos.trechos : [];
     if (trechos.length > 0) {
       const primeiro = trechos[0];
       const ultimo = trechos[trechos.length - 1];
-      patch.origem = primeiro.origem || '';
-      patch.ida = ddmmaaToIso(primeiro.data);
-      // Se só 1 trecho: destino = destino do primeiro, sem volta.
-      // Se 2+ trechos: destino = destino do primeiro (ida simples) OU se a rota volta pra origem é ida+volta.
-      if (trechos.length === 1) {
-        patch.destino = primeiro.destino || '';
-      } else {
-        // heurística: se o último destino == primeiro origem, é ida+volta
-        if (ultimo.destino && primeiro.origem && ultimo.destino.toUpperCase() === primeiro.origem.toUpperCase()) {
-          // ida+volta: destino = o ponto mais distante (meio do array)
+      // Origem/destino: se `rota` não deu, usa trechos
+      if (!patch.origem) patch.origem = primeiro.origem || '';
+      if (!patch.destino) {
+        if (trechos.length === 1) {
+          patch.destino = primeiro.destino || '';
+        } else if (ultimo.destino && primeiro.origem && ultimo.destino.toUpperCase() === primeiro.origem.toUpperCase()) {
           const meio = Math.ceil(trechos.length / 2);
           const idaFim = trechos[meio - 1];
           patch.destino = idaFim ? (idaFim.destino || '') : '';
-          // volta = data do próximo trecho após o meio
-          const voltaIni = trechos[meio];
-          if (voltaIni) patch.volta = ddmmaaToIso(voltaIni.data);
         } else {
-          // só ida com escalas
           patch.destino = ultimo.destino || '';
         }
       }
+      // Datas: ida = primeiro trecho; volta = último trecho se diferentes
+      patch.ida = ddmmaaToIso(primeiro.data);
+      if (trechos.length > 1 && ultimo.data !== primeiro.data) {
+        patch.volta = ddmmaaToIso(ultimo.data);
+      }
     }
 
-    // Tarifa e taxas
+    // Tarifa e taxas (em USD) × câmbio
     const tarifa = parseNum(campos.tarifa);
     const taxas = parseNum(campos.taxas);
     const cambio = parseNum(campos.cambio) || 1;
-    if (tarifa != null) patch.tarifa = tarifa * cambio;
-    if (taxas != null) patch.taxEmbarque = taxas * cambio;
+    if (tarifa != null) patch.tarifa = Number((tarifa * cambio).toFixed(2));
+    if (taxas != null) patch.taxEmbarque = Number((taxas * cambio).toFixed(2));
 
-    // Pax
-    if (campos.pax != null) {
+    // RAV calculado a partir de rav_pct (% sobre tarifa)
+    if (campos.rav_pct != null && tarifa != null) {
+      const pct = parseNum(campos.rav_pct);
+      if (pct != null) patch.rav = Number((tarifa * cambio * pct / 100).toFixed(2));
+    }
+
+    // Pax: soma adt + chd + inf, OU campo explícito, OU fallback
+    if (campos.qtd_adt != null || campos.qtd_chd != null || campos.qtd_inf != null) {
+      const q = (parseInt(campos.qtd_adt, 10) || 0) + (parseInt(campos.qtd_chd, 10) || 0) + (parseInt(campos.qtd_inf, 10) || 0);
+      if (q > 0) patch.quant = q;
+    } else if (campos.pax != null) {
       const q = parseInt(campos.pax, 10);
       if (!Number.isNaN(q) && q > 0) patch.quant = q;
     } else if (paxCount) {

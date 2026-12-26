@@ -1523,7 +1523,7 @@ function fogueteApp() {
       const patch = window.FoguetePrintReader.camposParaDadosPrint(campos, paxAtual);
       console.log('[aplicarCamposOcr] patch:', patch);
       // LIMPA campos que vêm do print antes de reaplicar (evita misturar com dados antigos)
-      ['cia','origem','destino','ida','volta','quant','tarifa','taxEmbarque'].forEach(k => {
+      ['cia','origem','destino','ida','volta','quant','tarifa','taxEmbarque','rav'].forEach(k => {
         if (k in patch) this.dadosPrint[k] = '';
       });
       // Aplica o patch
