@@ -207,8 +207,8 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
             <div class="text-xs text-gray-500">Ônibus (Andorinha, Cometa, Lira Bus, etc)</div>
           </button>
           <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
-                  :class="item === 'OUTROS - Trem' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
-                  @click="item='OUTROS - Trem'; step='P'">
+                  :class="item === 'FERROVIÁRIO' ? 'border-purple-500 bg-purple-50' : 'border-gray-200'"
+                  @click="item='FERROVIÁRIO'; step='P'">
             <div class="text-2xl mb-1">🚆</div>
             <div class="font-semibold">TREM</div>
             <div class="text-xs text-gray-500">Eurostar, SNCF, Trenitalia, Renfe, etc</div>
@@ -750,7 +750,7 @@ function app() {
         this.item = it.params?.itemTipo || it.novaLinha?.['J ITEM'] || 'RODOVIÁRIO';
         if (execId) this.executar(it);
         else this.editar(it);
-      } else if (t && ['RODOVIÁRIO','OUTROS - Trem'].includes(t)) {
+      } else if (t && ['RODOVIÁRIO','FERROVIÁRIO'].includes(t)) {
         this.item = t;
         this.step = this.veioDoIndex ? 'R0' : 'fila';
       } else {
@@ -809,7 +809,7 @@ function app() {
 
     itemLabel() {
       if (!this.item) return '';
-      return this.item === 'OUTROS - Trem' ? 'TREM' : this.item;
+      return this.item === 'FERROVIÁRIO' ? 'TREM' : this.item;
     },
 
     fmtR$(v) {

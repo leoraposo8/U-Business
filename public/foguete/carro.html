@@ -54,7 +54,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 
     <section>
 
-      <h1 class="text-xl font-bold mb-4" x-show="step !== 'fila'">Novo foguete — Locação de veículo (OUTROS - Carro)</h1>
+      <h1 class="text-xl font-bold mb-4" x-show="step !== 'fila'">Novo foguete — Locação de veículo (ALUGUEL DE VEÍCULOS)</h1>
 
       <!-- FILA GLOBAL -->
       <div x-show="step === 'fila'" class="space-y-3">
@@ -198,7 +198,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
       <!-- Passo 0 -->
       <div class="card p-6" x-show="false">
         <h2 class="font-bold text-xl mb-1">Nova locação de veículo</h2>
-        <p class="text-sm text-gray-500 mb-4">Vai pra col J como "OUTROS - Carro".</p>
+        <p class="text-sm text-gray-500 mb-4">Vai pra col J como "ALUGUEL DE VEÍCULOS".</p>
         <div class="flex justify-between">
           <a href="index.html" class="btn btn-ghost">← Outro tipo</a>
           <button class="btn btn-primary" @click="step = 'P'">Continuar →</button>
@@ -764,7 +764,7 @@ function app() {
     resumoItem() {
       const l = this.novaLinha || {};
       return {
-        titulo: l['J ITEM'] || 'OUTROS - Carro',
+        titulo: l['J ITEM'] || 'ALUGUEL DE VEÍCULOS',
         linha1: `${l['O Cia']||''} · ${l['M Origem']||''}${l['M Origem']!==l['N Destino'] ? ' → '+(l['N Destino']||'') : ''}`,
         linha2: `Retirada ${l['P Ida']||''} · Dev ${l['Q Volta']||''} · R$ ${this.fmtR$(l['R Valor'])} · ${l['AI Conta']||''} · ${l['AJ Portal']||''}/${l['AK Tipo Compra']||''}`
       };
@@ -879,7 +879,7 @@ function app() {
         '_dataNascimento': this.dataNasc,
         'H Vendedor': 'Leo',
         'I Passageiro': this.motorista,
-        'J ITEM': 'OUTROS - Carro',
+        'J ITEM': 'ALUGUEL DE VEÍCULOS',
         'K QUANT': 1,
         'L LOC': '(execução)',
         'M Origem': this.localRetirada,
@@ -909,7 +909,7 @@ function app() {
       const payload = {
         proposta_id: this.proposta?.id || null,
         etapa: 'demanda',
-        tipo_item: 'OUTROS - Carro',
+        tipo_item: 'ALUGUEL DE VEÍCULOS',
         linha: {...this.novaLinha},
         dados_demanda: this.snapshotEstado()
       };
