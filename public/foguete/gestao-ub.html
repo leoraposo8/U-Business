@@ -238,13 +238,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </div>
 
           <!-- Contratante -->
-          <div class="relative" x-show="!contratanteFromUrl">
-            <label class="label">Contratante (col E)</label>
-            <input class="input" x-model="contratante" @focus="mostraSugContrat=true" @blur="setTimeout(()=>mostraSugContrat=false, 200)" placeholder="Digite pra buscar...">
-            <div x-show="mostraSugContrat && contratantesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
-              <template x-for="c in contratantesFiltrados()" :key="c">
-                <div class="p-2 hover:bg-purple-50 cursor-pointer text-sm" @mousedown="contratante=c; mostraSugContrat=false" x-text="c"></div>
-              </template>
+                        </template>
             </div>
             <div x-show="mostraSugContrat && !contratantesFiltrados().length && contratante" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 p-2 text-sm">
               <div class="text-gray-500 mb-2">Não achou "<span x-text="contratante"></span>"</div>
@@ -253,16 +247,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </div>
 
           
-          <div x-show="!contratanteFromUrl">
-            <label class="label">CPF/CNPJ (col G) <span class="text-red-500">*</span></label>
-            <input class="input" x-model="cpfCnpj" required placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
-          </div>
-
-          <div x-show="!contratanteFromUrl && (cpfCnpj || '').replace(/\D/g,'').length === 11">
-            <label class="label">Data de nascimento <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(só PF, pro CRM)</span></label>
-            <input class="input" type="date" x-model="dataNasc" :required="(cpfCnpj || '').replace(/\D/g,'').length === 11">
-          </div>
-<div>
+                    <div>
             <label class="label">Beneficiários (col I) <span class="text-gray-400 text-xs">— opcional</span></label>
             <input class="input" x-model="participantes" placeholder="Ex: João, Maria">
           </div>
@@ -805,6 +790,12 @@ function app() {
         this.dataNasc = _u.dataNasc;
         this.contratanteId = _u.id;
         this.contratanteFromUrl = true;
+      } else {
+        // Sem passo 0 -> volta pro index (contratante é obrigatório lá)
+        const _url = new URL(location.href);
+        const _execId = _url.searchParams.get('execId');
+        const _editId = _url.searchParams.get('editId');
+        if (!_execId && !_editId) { location.href = './index.html'; return; }
       }
       this.recarregarFila();
       const url = new URL(window.location.href);
