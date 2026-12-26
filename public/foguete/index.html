@@ -231,7 +231,8 @@
         <div class="mb-4"
              x-init="$nextTick(() => {
                if (!window.FoguetePrintReader) return;
-               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => limparDadosPrint(), onCampos: (c) => aplicarCamposOcr(c), label: 'Clique aqui, arraste, ou cole com Ctrl+V em qualquer lugar da tela' });
+               const self = this;
+               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => self.limparDadosPrint(), onCampos: (c) => self.aplicarCamposOcr(c), label: 'Clique aqui, arraste, ou cole com Ctrl+V em qualquer lugar da tela' });
                $el.appendChild(dz);
                window._foguetePrintReaderDz = dz;
                if (!window._foguetePasteInstalled) {
@@ -295,18 +296,21 @@
         </div>
 
         <div class="mt-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
-          <label class="label">Incentivo (AF) — % sobre tarifa</label>
-          <div class="flex gap-2 items-end">
+          <label class="label">Incentivo (AF) — % sobre tarifa <span class="text-red-600">*</span></label>
+          <div class="flex gap-2 items-end flex-wrap">
             <div class="flex items-center gap-1">
-              <input class="input w-24" x-model.number="incentivoPct" type="number" step="0.01" placeholder="0">
+              <input class="input w-24" x-model.number="incentivoPct" type="number" step="0.01" placeholder="obrigatório"
+                     :class="(incentivoPct === '' || incentivoPct == null) ? 'border-red-400' : ''">
               <span class="text-sm text-gray-500">%</span>
             </div>
-            <div class="text-sm text-gray-700">= R$ <b x-text="fmt((incentivoPct || 0) * (dadosPrint.tarifa || 0) / 100)"></b></div>
-            <button class="btn btn-ghost whitespace-nowrap text-xs ml-auto" @click="sugerirIncentivo()">Sugerir pela cia</button>
+            <div class="text-sm text-gray-700">= R$ <b x-text="fmt((Number(incentivoPct) || 0) * (dadosPrint.tarifa || 0) / 100)"></b></div>
+            <button class="btn btn-ghost whitespace-nowrap text-xs ml-auto" @click="sugerirIncentivo()">Ver sugestão</button>
           </div>
-          <div class="text-xs text-gray-600 mt-1" x-show="incentivoPctSugerido !== null">
-            Sugestão (<span x-text="dadosPrint.cia"></span>): <span x-text="incentivoPctSugerido"></span>%
+          <div class="text-xs text-gray-600 mt-1 flex items-center gap-2" x-show="incentivoPctSugerido !== null">
+            <span>Sugestão (<span x-text="dadosPrint.cia"></span>): <b x-text="incentivoPctSugerido"></b>%</span>
+            <button class="btn btn-ghost text-xs" @click="aplicarSugestaoIncentivo()">usar</button>
           </div>
+          <div class="text-xs text-red-600 mt-1" x-show="incentivoPct === '' || incentivoPct == null">Preencha o incentivo (pode ser 0) pra continuar.</div>
         </div>
 
         <!-- Markup (AH) calculado -->
@@ -663,7 +667,8 @@
         <div class="mb-4"
              x-init="$nextTick(() => {
                if (!window.FoguetePrintReader) return;
-               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => limparBilhete(), onCampos: (c) => aplicarCamposOcrBilhete(c), label: 'Ler bilhete emitido: clique, arraste, ou Ctrl+V' });
+               const self = this;
+               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => self.limparBilhete(), onCampos: (c) => self.aplicarCamposOcrBilhete(c), label: 'Ler bilhete emitido: clique, arraste, ou Ctrl+V' });
                $el.appendChild(dz);
                window._fogueteBilheteDz = dz;
                if (!window._fogueteBilhetePaste) {
@@ -734,19 +739,27 @@
           <p class="text-sm text-gray-500 mt-1">Linha gerada na planilha:</p>
         </div>
 
-        <div class="overflow-auto">
-          <table class="text-xs border border-gray-200 w-full">
-            <template x-for="row in [resultadoLinha]">
-              <tbody>
-                <template x-for="[col, val] in Object.entries(row)">
-                  <tr class="border-b border-gray-100">
-                    <td class="px-2 py-1 bg-purple-50 font-semibold text-gray-600 w-32" x-text="col"></td>
-                    <td class="px-2 py-1" x-text="val || '—'"></td>
-                  </tr>
-                </template>
-              </tbody>
+        <div class="md:flex text-xs border border-gray-200 rounded-lg overflow-hidden bg-white">
+          <div class="md:flex-1 min-w-0">
+            <template x-for="[k, v] in window.splitLinha(resultadoLinha).esq" :key="k">
+              <div class="flex border-t first:border-t-0">
+                <div class="w-32 shrink-0 px-2 py-1 bg-purple-50 text-gray-600 font-semibold" x-text="k"></div>
+                <div class="flex-1 px-2 py-1 break-words"
+                     :class="k === 'AS Lucro Bruto' ? 'font-bold ' + (((v||0) >= 0) ? 'text-green-700' : 'text-red-700') : ''"
+                     x-text="v || '—'"></div>
+              </div>
             </template>
-          </table>
+          </div>
+          <div class="md:flex-1 min-w-0 md:border-l">
+            <template x-for="[k, v] in window.splitLinha(resultadoLinha).dir" :key="k">
+              <div class="flex border-t first:border-t-0">
+                <div class="w-32 shrink-0 px-2 py-1 bg-purple-50 text-gray-600 font-semibold" x-text="k"></div>
+                <div class="flex-1 px-2 py-1 break-words"
+                     :class="k === 'AS Lucro Bruto' ? 'font-bold ' + (((v||0) >= 0) ? 'text-green-700' : 'text-red-700') : ''"
+                     x-text="v || '—'"></div>
+              </div>
+            </template>
+          </div>
         </div>
 
         <div class="mt-6 flex justify-center flex-wrap gap-3">
@@ -1317,7 +1330,7 @@ function fogueteApp() {
       tarifa: 0, taxEmbarque: 0, rc: 0, rav: 0, valorSugerido: 0,
       nacInternac: ''
     },
-    incentivoPct: 0,
+    incentivoPct: '',
     ravPct: 0,
     incentivoPctSugerido: null,
     get incentivo() { return Number((((this.incentivoPct || 0) * (this.dadosPrint.tarifa || 0)) / 100).toFixed(2)); },
@@ -1554,7 +1567,8 @@ function fogueteApp() {
       this.ravPct = 0;
       this.R = 0;
       this.formas = [];
-      this.incentivoPct = 0;
+      this.incentivoPct = '';
+      this.incentivoPctSugerido = null;
       this.alertaOcr = '';
     },
 
@@ -1735,7 +1749,7 @@ function fogueteApp() {
         'F Check in': this.checkin,
         'G CPF/CNPJ': this.contratante.doc,
         'H Vendedor': 'Leo',
-        'I Passageiro': this.bilhete.passageiro,
+        'I Passageiro': this.montarPassageirosFinal() || this.bilhete.passageiro,
         'J ITEM': this.item,
         'K QUANT': this.dadosMilhas.quant,
         'L LOC': this.bilhete.loc,
@@ -1793,18 +1807,35 @@ function fogueteApp() {
       return 'VERIFICAR';
     },
 
+    // Monta o valor da coluna I Passageiro juntando todos os pax conhecidos.
+    // Prioriza passageiros_lista do OCR; senão this.bilhete.passageiro; senão dadosPrint.passageiros.
+    montarPassageirosFinal() {
+      const lista = this.bilheteOcrCampos && Array.isArray(this.bilheteOcrCampos.passageiros_lista)
+        ? this.bilheteOcrCampos.passageiros_lista : null;
+      if (lista && lista.length) {
+        const nomes = lista.map(p => String(p.nome || '').trim()).filter(Boolean);
+        if (nomes.length) return nomes.join(' / ');
+      }
+      if (this.bilhete && this.bilhete.passageiro) return this.bilhete.passageiro;
+      if (this.dadosPrint && this.dadosPrint.passageiros) return this.dadosPrint.passageiros;
+      return '';
+    },
+
     sugerirIncentivo() {
-      // % por cia
+      // % por cia — SÓ mostra sugestão; nunca preenche automaticamente.
       const pcts = {AD:2, G3:4, CM:0, JJ:2, TP:2, LA:2, IB:1.5, AA:2, TK:1.5, LH:2, AF:2, BA:2, UA:2, DL:2, EK:2, QR:2, AV:2};
       const p = pcts[this.dadosPrint.cia];
-      if (p === undefined) { this.incentivoPctSugerido = null; return; }
-      this.incentivoPctSugerido = p;
-      if (!this.incentivoPct) this.incentivoPct = p;
+      this.incentivoPctSugerido = (p === undefined) ? null : p;
+    },
+    // Botão da UI "Usar sugestão": só executado se usuário clicar explicitamente.
+    aplicarSugestaoIncentivo() {
+      if (this.incentivoPctSugerido != null) this.incentivoPct = this.incentivoPctSugerido;
     },
 
     get podeAvancarA2() {
       const d = this.dadosPrint;
-      return d.cia && d.origem && d.destino && d.ida && d.quant && d.valorSugerido && d.nacInternac;
+      const temIncentivo = this.incentivoPct !== '' && this.incentivoPct !== null && this.incentivoPct !== undefined;
+      return d.cia && d.origem && d.destino && d.ida && d.quant && d.valorSugerido && d.nacInternac && temIncentivo;
     },
 
     filtraClientes() {
@@ -2510,8 +2541,10 @@ function fogueteApp() {
       const trechos = Array.isArray(campos.trechos) ? campos.trechos : [];
       const primeiro = trechos[0] || {};
       const ultimo = trechos[trechos.length - 1] || {};
-      // mapeia cia pro código IATA se o leitor expor o helper
-      const ciaIata = campos.cia || primeiro.cia || '';
+      // mapeia nome extenso → IATA pra bater com o resto do sistema
+      const CIA_MAP = { 'LATAM':'LA','LATAM AIRLINES':'LA','GOL':'G3','AZUL':'AD','COPA':'CM','COPA AIRLINES':'CM','TAP':'TP','IBERIA':'IB','AMERICAN':'AA','AMERICAN AIRLINES':'AA','UNITED':'UA','UNITED AIRLINES':'UA','DELTA':'DL','AIR FRANCE':'AF','KLM':'KL','LUFTHANSA':'LH','BRITISH AIRWAYS':'BA','EMIRATES':'EK','QATAR':'QR','QATAR AIRWAYS':'QR','TURKISH':'TK','TURKISH AIRLINES':'TK','AEROLINEAS':'AR','AEROLINEAS ARGENTINAS':'AR','AVIANCA':'AV' };
+      const ciaCru = campos.cia || primeiro.cia || '';
+      const ciaIata = CIA_MAP[String(ciaCru).toUpperCase().trim()] || ciaCru;
       let destinoIda = primeiro.destino || '';
       if (trechos.length > 1) {
         if (ultimo.destino && primeiro.origem && ultimo.destino.toUpperCase() === primeiro.origem.toUpperCase()) {
@@ -2543,7 +2576,14 @@ function fogueteApp() {
       if (norm(this.bilhete.loc) && norm(dd.loc) && norm(this.bilhete.loc) !== norm(dd.loc)) {
         this.divergencias.push(`LOC do bilhete (${this.bilhete.loc}) difere da demanda (${dd.loc})`);
       }
-      if (norm(this.bilhete.cia) && norm(dd.cia) && norm(this.bilhete.cia) !== norm(dd.cia)) {
+      const ciaIata = (s) => {
+        const m = { 'LATAM':'LA','GOL':'G3','AZUL':'AD','COPA':'CM','TAP':'TP','IBERIA':'IB','AMERICAN':'AA','UNITED':'UA','DELTA':'DL','AIR FRANCE':'AF','KLM':'KL','LUFTHANSA':'LH','BRITISH AIRWAYS':'BA','EMIRATES':'EK','QATAR':'QR','TURKISH':'TK','AEROLINEAS':'AR','AEROLINEAS ARGENTINAS':'AR','AVIANCA':'AV' };
+        const k = String(s || '').trim().toUpperCase();
+        return m[k] || k;
+      };
+      const cBilh = ciaIata(this.bilhete.cia);
+      const cDem  = ciaIata(dd.cia);
+      if (cBilh && cDem && cBilh !== cDem) {
         this.divergencias.push(`Cia do bilhete (${this.bilhete.cia}) difere da demanda (${dd.cia})`);
       }
       if (norm(this.bilhete.origem) && norm(dd.origem) && norm(this.bilhete.origem) !== norm(dd.origem)) {
@@ -2591,7 +2631,7 @@ function fogueteApp() {
         'F Check in': this.checkin,
         'G CPF/CNPJ': d.contratante.doc,
         'H Vendedor': 'Leo',
-        'I Passageiro': this.bilhete.passageiro,
+        'I Passageiro': this.montarPassageirosFinal() || this.bilhete.passageiro,
         'J ITEM': d.item,
         'K QUANT': d.dadosPrint.quant,
         'L LOC': this.bilhete.loc,
