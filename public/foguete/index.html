@@ -656,13 +656,27 @@
         <h2 class="font-bold text-xl mb-1">Execução — upload do bilhete</h2>
         <p class="text-sm text-gray-500 mb-6">A6 · emissor anexa bilhete emitido</p>
 
-        <div class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center mb-4 cursor-pointer hover:border-purple-400"
-             @click="simularEmissao()">
-          <div class="text-4xl mb-2">📎</div>
-          <div class="font-medium text-sm" x-show="!bilhete">Anexar bilhete emitido</div>
-          <div class="font-medium text-sm text-green-600" x-show="bilhete">✓ bilhete carregado</div>
-          <div class="text-xs text-gray-500 mt-1">PDF, PNG · demo: clique pra simular</div>
+        <div class="mb-4"
+             x-init="$nextTick(() => {
+               if (!window.FoguetePrintReader) return;
+               const dz = window.FoguetePrintReader.montarDropzone({ onCampos: (c) => aplicarCamposOcrBilhete(c), label: 'Ler bilhete emitido: clique, arraste, ou Ctrl+V' });
+               $el.appendChild(dz);
+               window._fogueteBilheteDz = dz;
+               if (!window._fogueteBilhetePaste) {
+                 window._fogueteBilhetePaste = true;
+                 window.FoguetePrintReader.installPasteGlobal((f) => {
+                   const root = document.querySelector('[x-data]');
+                   const d = root && Alpine.$data(root);
+                   if (d && d.step === 'A6' && window._fogueteBilheteDz) window._fogueteBilheteDz._ler(f);
+                 });
+               }
+             })">
+          <!-- dropzone injetada -->
         </div>
+        <details class="mb-3 text-xs text-gray-500">
+          <summary class="cursor-pointer">demo (simular bilhete sem print real)</summary>
+          <button type="button" class="mt-2 text-purple-700 underline" @click="simularEmissao()">preencher com bilhete de teste</button>
+        </details>
 
         <div x-show="bilhete" class="space-y-3">
           <div class="p-3 bg-green-50 border border-green-200 rounded-lg">
@@ -2233,7 +2247,6 @@ function fogueteApp() {
 
     simularEmissao() {
       const d = this.demandaAtual;
-      // simula bilhete emitido — usa os mesmos dados da demanda
       this.bilhete = {
         loc: d.dadosPrint.loc || 'NEWLOC',
         passageiro: 'Fulano de Tal',
@@ -2242,8 +2255,58 @@ function fogueteApp() {
         destino: d.dadosPrint.destino,
         dataEmissao: new Date().toISOString().slice(0,10),
       };
-      // 25% de chance de divergir (demo)
-      if (Math.random() < 0.3) this.divergencias.push(`LOC do bilhete (${this.bilhete.loc}) difere da demanda (${d.dadosPrint.loc || 'não informado'})`);
+      this.compararBilhete();
+    },
+
+    // Chamado pelo PrintDropzone do A6 com os campos extraídos pela IA.
+    aplicarCamposOcrBilhete(campos) {
+      if (!campos) return;
+      console.log('[bilhete] campos:', JSON.parse(JSON.stringify(campos)));
+      const trechos = Array.isArray(campos.trechos) ? campos.trechos : [];
+      const primeiro = trechos[0] || {};
+      const ultimo = trechos[trechos.length - 1] || {};
+      // mapeia cia pro código IATA se o leitor expor o helper
+      const ciaIata = campos.cia || primeiro.cia || '';
+      let destinoIda = primeiro.destino || '';
+      if (trechos.length > 1) {
+        if (ultimo.destino && primeiro.origem && ultimo.destino.toUpperCase() === primeiro.origem.toUpperCase()) {
+          const meio = Math.ceil(trechos.length / 2);
+          destinoIda = (trechos[meio - 1] && trechos[meio - 1].destino) || destinoIda;
+        } else {
+          destinoIda = ultimo.destino || destinoIda;
+        }
+      }
+      this.bilhete = {
+        loc: campos.loc || '',
+        passageiro: campos.cliente || '',
+        cia: ciaIata,
+        origem: primeiro.origem || '',
+        destino: destinoIda,
+        dataEmissao: (campos.data_emissao || new Date().toISOString().slice(0,10)),
+      };
+      this.compararBilhete();
+    },
+
+    // Compara dados do bilhete vs dados da demanda original. Monta divergencias[].
+    compararBilhete() {
+      this.divergencias = [];
+      const d = this.demandaAtual;
+      if (!d || !d.dadosPrint || !this.bilhete) return;
+      const norm = (s) => String(s || '').trim().toUpperCase();
+      const dd = d.dadosPrint;
+      // LOC: só diverge se os dois existirem e forem DIFERENTES
+      if (norm(this.bilhete.loc) && norm(dd.loc) && norm(this.bilhete.loc) !== norm(dd.loc)) {
+        this.divergencias.push(`LOC do bilhete (${this.bilhete.loc}) difere da demanda (${dd.loc})`);
+      }
+      if (norm(this.bilhete.cia) && norm(dd.cia) && norm(this.bilhete.cia) !== norm(dd.cia)) {
+        this.divergencias.push(`Cia do bilhete (${this.bilhete.cia}) difere da demanda (${dd.cia})`);
+      }
+      if (norm(this.bilhete.origem) && norm(dd.origem) && norm(this.bilhete.origem) !== norm(dd.origem)) {
+        this.divergencias.push(`Origem do bilhete (${this.bilhete.origem}) difere da demanda (${dd.origem})`);
+      }
+      if (norm(this.bilhete.destino) && norm(dd.destino) && norm(this.bilhete.destino) !== norm(dd.destino)) {
+        this.divergencias.push(`Destino do bilhete (${this.bilhete.destino}) difere da demanda (${dd.destino})`);
+      }
     },
 
     finalizar() {
