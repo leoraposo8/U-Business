@@ -1522,9 +1522,9 @@ function fogueteApp() {
       const paxAtual = (this.pax && this.pax.length) || this.dadosPrint.quant || 1;
       const patch = window.FoguetePrintReader.camposParaDadosPrint(campos, paxAtual);
       console.log('[aplicarCamposOcr] patch:', patch);
-      // LIMPA campos que vêm do print antes de reaplicar (evita misturar com dados antigos)
-      ['cia','origem','destino','ida','volta','quant','tarifa','taxEmbarque','rav'].forEach(k => {
-        if (k in patch) this.dadosPrint[k] = '';
+      // LIMPA todos os campos que vêm do print (inclusive loc, pra não misturar com demo)
+      ['cia','loc','origem','destino','ida','volta','quant','tarifa','taxEmbarque','rav','rc'].forEach(k => {
+        this.dadosPrint[k] = (k === 'quant') ? 1 : (k === 'tarifa' || k === 'taxEmbarque' || k === 'rav' || k === 'rc') ? 0 : '';
       });
       // Aplica o patch
       Object.keys(patch).forEach(k => {
@@ -1532,15 +1532,21 @@ function fogueteApp() {
           this.dadosPrint[k] = patch[k];
         }
       });
+      // LOC veio direto da IA se ela extraiu
+      if (campos.loc) this.dadosPrint.loc = campos.loc;
       // Deduz NAC/INTERNAC pelo destino (heurística básica)
       if (!this.nacInternacFixed && this.dadosPrint.destino) {
         const dst = String(this.dadosPrint.destino).toUpperCase();
         const nacionais = ['GRU','CGH','VCP','SDU','GIG','BSB','CNF','POA','CWB','FOR','REC','SSA','MAO','BEL','NAT','FLN','MCZ','AJU','VIX','GYN','CGB'];
         this.dadosPrint.nacInternac = nacionais.includes(dst) ? 'NAC' : 'INTERNAC';
       }
-      // R sugerido = tarifa + taxas (sem RAV, sem markup — Leo preenche depois)
+      // Atualiza ravPct do campo de %
+      if (this.dadosPrint.tarifa && this.dadosPrint.rav) {
+        this.ravPct = Number((this.dadosPrint.rav / this.dadosPrint.tarifa * 100).toFixed(4));
+      }
+      // R sugerido = custo RF (tarifa + taxas + RC + RAV)
       if (this.dadosPrint.tarifa != null) {
-        const soma = (this.dadosPrint.tarifa || 0) + (this.dadosPrint.taxEmbarque || 0);
+        const soma = (this.dadosPrint.tarifa || 0) + (this.dadosPrint.taxEmbarque || 0) + (this.dadosPrint.rc || 0) + (this.dadosPrint.rav || 0);
         this.dadosPrint.valorSugerido = Number(soma.toFixed(2));
         this.R = this.dadosPrint.valorSugerido;
         if (!this.formas || !this.formas.length) this.formas = [{tipo:'Pix', valor: this.R}];
