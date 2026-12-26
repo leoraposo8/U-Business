@@ -1485,6 +1485,8 @@ function fogueteApp() {
         }
       });
       // Ctrl+V global pra colar print
+      // A2 e A6 têm o print-reader próprio (installPasteGlobal) — NÃO duplicamos aqui.
+      // Os outros passos (P, B2, B7) ainda usam o handler velho (simula com demo).
       document.addEventListener('paste', (e) => {
         const items = e.clipboardData?.items || [];
         let gotImage = false;
@@ -1492,23 +1494,18 @@ function fogueteApp() {
           if (it.type && it.type.startsWith('image/')) { gotImage = true; break; }
         }
         if (!gotImage) return;
+        // Passos que o print-reader real já cobre — não interferimos
+        if (this.step === 'A2' || this.step === 'A6') return;
         e.preventDefault();
-        // Qual passo aceita paste?
         if (this.step === 'P') {
           this.proposta = { nome: 'proposta_colada.png', tipo: 'image', id: 'PROP-' + Date.now() };
           this.flashHint('✓ Proposta colada');
-        } else if (this.step === 'A2') {
-          this.simulateOcr();
-          this.flashHint('✓ Print colado — OCR simulado');
         } else if (this.step === 'B2') {
           this.simulateOcrMilhas();
           this.flashHint('✓ Print colado — OCR milhas simulado');
         } else if (this.step === 'B7') {
           this.simularEmissaoMilhas();
           this.flashHint('✓ Bilhete milhas colado');
-        } else if (this.step === 'A6') {
-          this.simularEmissao();
-          this.flashHint('✓ Bilhete colado');
         } else {
           this.flashHint('ℹ Vá pro passo de upload pra colar um print');
         }
