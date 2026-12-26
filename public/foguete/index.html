@@ -1516,12 +1516,17 @@ function fogueteApp() {
     },
 
     // Aplica os `campos` retornados pela IA (interpretar-print) no dadosPrint.
-    // Preserva o que já estava preenchido (LOC, RC, RAV manual).
     aplicarCamposOcr(campos) {
       if (!window.FoguetePrintReader || !campos) return;
+      console.log('[aplicarCamposOcr] campos recebidos:', JSON.parse(JSON.stringify(campos)));
       const paxAtual = (this.pax && this.pax.length) || this.dadosPrint.quant || 1;
       const patch = window.FoguetePrintReader.camposParaDadosPrint(campos, paxAtual);
-      // merge preservando o que já tinha
+      console.log('[aplicarCamposOcr] patch:', patch);
+      // LIMPA campos que vêm do print antes de reaplicar (evita misturar com dados antigos)
+      ['cia','origem','destino','ida','volta','quant','tarifa','taxEmbarque'].forEach(k => {
+        if (k in patch) this.dadosPrint[k] = '';
+      });
+      // Aplica o patch
       Object.keys(patch).forEach(k => {
         if (patch[k] != null && patch[k] !== '') {
           this.dadosPrint[k] = patch[k];
