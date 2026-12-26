@@ -19,6 +19,8 @@
     const nome = p.get('contratante_nome');
     if (!id || !nome) return null;
     const cpf = p.get('cpf_cnpj') || '';
+    const propId = p.get('proposta_id') || '';
+    const propNome = p.get('proposta_nome') || '';
     return {
       id,
       nome,
@@ -27,6 +29,8 @@
       dataNasc: p.get('data_nasc') || '',
       tipo: p.get('tipo') || 'PF',
       controleInterno: p.get('controle_interno') === '1',
+      proposta: propId ? { id: propId, nome: propNome, tipo: 'pdf' } : null,
+      semProposta: p.get('sem_proposta') === '1',
     };
   }
 

@@ -949,6 +949,8 @@ function fluxoRE() {
     demandaEmExecucao: null,
     comprovanteExec: null,
 
+    veioDoIndex: false,
+
     async init() {
       this.recarregarFila();
       const url = new URL(window.location.href);
@@ -964,7 +966,7 @@ function fluxoRE() {
         else this.editarDemanda(it);
       } else if (t && ['REMARCAÇÃO','REEMBOLSO'].includes(t)) {
         this.item = t;
-        this.step = 'P';
+        this.step = this.veioDoIndex ? 'R0' : 'P';
       } else {
         this.step = 'fila';
       }

@@ -251,8 +251,22 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         <p class="text-sm text-gray-500 mb-4">Passo R0 · origem, destino, datas, LOC</p>
 
         <div class="space-y-3">
+          <!-- Contratante (veio do passo 0): readonly -->
+          <div x-show="veioDoIndex" class="p-3 bg-green-50 border border-green-200 rounded-lg">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs text-gray-500 uppercase tracking-wide">Contratante (col E)</div>
+                <div class="font-medium" x-text="contratante"></div>
+                <div class="text-xs text-gray-600 mt-1">
+                  <span x-text="cpfCnpj || '(sem CPF)'"></span>
+                  <span x-show="dataNasc" class="ml-2">· nasc. <span x-text="(dataNasc||'').split('-').reverse().join('/')"></span></span>
+                </div>
+              </div>
+              <button class="text-xs text-gray-500 hover:text-red-600" @click="window.location.href='./index.html'">trocar</button>
+            </div>
+          </div>
           <!-- Contratante -->
-          <div class="relative">
+          <div class="relative" x-show="!veioDoIndex">
             <label class="label">Contratante (col E)</label>
             <input class="input" x-model="contratante" @focus="mostraSugContrat=true" @blur="setTimeout(()=>mostraSugContrat=false, 200)" placeholder="Digite pra buscar...">
             <div x-show="mostraSugContrat && contratantesFiltrados().length" class="absolute z-10 w-full bg-white border rounded shadow-lg mt-1 max-h-48 overflow-auto">
@@ -267,12 +281,12 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </div>
 
           
-          <div>
+          <div x-show="!veioDoIndex">
             <label class="label">CPF/CNPJ (col G) <span class="text-red-500">*</span></label>
             <input class="input" x-model="cpfCnpj" required placeholder="Ex: CPF: 123.456.789-00 ou CNPJ: 01.234.567/0001-89">
           </div>
 
-          <div x-show="(cpfCnpj || '').replace(/\D/g,'').length === 11">
+          <div x-show="!veioDoIndex && (cpfCnpj || '').replace(/\D/g,'').length === 11">
             <label class="label">Data de nascimento <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(só PF, pro CRM)</span></label>
             <input class="input" type="date" x-model="dataNasc" :required="(cpfCnpj || '').replace(/\D/g,'').length === 11">
           </div>
@@ -713,6 +727,8 @@ function app() {
     execComprovante: null,
     execCheckin: '',
 
+    veioDoIndex: false,
+
     async init() {
       try {
         const _u = window.FogueteContratanteUrl && window.FogueteContratanteUrl.ler();
@@ -720,6 +736,9 @@ function app() {
           this.contratante = _u.nome;
           this.cpfCnpj = _u.cpfCnpjFmt;
           this.dataNasc = _u.dataNasc;
+          if (_u.proposta) this.proposta = _u.proposta;
+          if (_u.semProposta) this.semProposta = true;
+          this.veioDoIndex = true;
         }
       } catch (e) { console.warn('[contratante-url]', e); }
       this.recarregarFila();
@@ -736,7 +755,7 @@ function app() {
         else this.editar(it);
       } else if (t && ['RODOVIÁRIO','OUTROS - Trem'].includes(t)) {
         this.item = t;
-        this.step = 'P';
+        this.step = this.veioDoIndex ? 'R0' : 'P';
       } else {
         this.step = 'fila';
       }

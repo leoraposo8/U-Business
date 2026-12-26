@@ -160,7 +160,7 @@
 
         <div class="mt-6 flex justify-between">
           <button class="btn btn-ghost" @click="prev()">← Voltar</button>
-          <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="next()">Continuar →</button>
+          <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="continuarAposProposta()">Continuar →</button>
         </div>
       </div>
 
@@ -1811,6 +1811,11 @@ function fogueteApp() {
 
     continuar() {
       if (this.precisaCompletarContratante() || !this.item) return;
+      // Regra nova: passo 0 SEMPRE vai pra passo P (proposta) antes de qualquer fluxo
+      this.step = 'P';
+    },
+
+    continuarAposProposta() {
       if (this.item === 'PASSAGEM AÉREA') { this.next(); return; }
       this.irParaFluxo();
     },
@@ -1823,6 +1828,12 @@ function fogueteApp() {
       if (this.contratante.dataNasc) p.set('data_nasc', this.contratante.dataNasc);
       if (this.contratante.tipo) p.set('tipo', this.contratante.tipo);
       if (this.controleInterno) p.set('controle_interno', '1');
+      if (this.proposta) {
+        p.set('proposta_id', this.proposta.id || '');
+        p.set('proposta_nome', this.proposta.nome || '');
+      } else if (this.semProposta) {
+        p.set('sem_proposta', '1');
+      }
       return p.toString();
     },
 
