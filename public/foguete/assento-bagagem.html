@@ -86,7 +86,7 @@
       </div>
 
       <!-- Passo 0.5 — Proposta/Combinado -->
-      <div class="card p-6" x-show="step === 'P'">
+      <div class="card p-6" x-show="false">
         <h2 class="font-bold text-xl mb-1">Proposta / Combinado</h2>
         <p class="text-sm text-gray-500 mb-6">Passo 0.5 · opcional (print da conversa)</p>
 
@@ -679,7 +679,7 @@ function fluxoAB() {
         else this.editarDemanda(it);
       } else if (t && ['OUTROS - Assento','OUTROS - Bagagem'].includes(t)) {
         this.item = t;
-        this.step = 'P';
+        this.step = 'A0';
       } else {
         this.step = 'fila';
       }

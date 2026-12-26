@@ -229,7 +229,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
       </div>
 
       <!-- P — Proposta -->
-      <div class="card p-6" x-show="step === 'P'">
+      <div class="card p-6" x-show="false">
         <h2 class="font-bold text-xl mb-1">Proposta / Combinado</h2>
         <p class="text-sm text-gray-500 mb-6">Print da proposta/conversa com o cliente (opcional).</p>
         <div class="border-2 border-dashed rounded-lg p-6 text-center bg-gray-50 mb-3" @click="$refs.propFile.click()">
@@ -379,7 +379,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           </button>
         </div>
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="step = 'P'">← Voltar</button>
+          <button class="btn btn-ghost" @click="location.href='index.html'">← Voltar</button>
           <button class="btn btn-primary" :disabled="!canal" @click="step = 'H0'">Continuar →</button>
         </div>
       </div>
@@ -918,7 +918,7 @@ function app() {
         else this.editar(it);
       } else if (t && ['DIÁRIA DE HOSPEDAGEM','PACOTE','CRUZEIRO'].includes(t)) {
         this.itemTipo = t;
-        this.step = this.veioDoIndex ? 'H1' : 'P';
+        this.step = this.veioDoIndex ? 'H1' : 'fila';
       } else {
         // Sem itemTipo e sem id → vai pra fila
         this.step = 'fila';

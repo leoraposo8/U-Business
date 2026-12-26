@@ -221,7 +221,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
       </div>
 
       <!-- P — Proposta -->
-      <div class="card p-6" x-show="step === 'P'">
+      <div class="card p-6" x-show="false">
         <h2 class="font-bold text-xl mb-1">Proposta / Combinado</h2>
         <p class="text-sm text-gray-500 mb-6">Print da proposta ou conversa com o cliente (opcional).</p>
         <div class="border-2 border-dashed rounded-lg p-6 text-center bg-gray-50 mb-3" @click="$refs.propFile.click()">
@@ -341,7 +341,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
         </div>
 
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="step = 'P'">← Voltar</button>
+          <button class="btn btn-ghost" @click="location.href='index.html'">← Voltar</button>
           <button class="btn btn-primary"
                   :disabled="!contratante || !cpfCnpj || ((cpfCnpj || '').replace(/\D/g,'').length === 11 && !dataNasc) || !passageiros || !origem || !destino || !cia || !dataIda || (!soIda && !dataVolta) || !qtdPax"
                   @click="step = 'R1'">Continuar →</button>
@@ -752,7 +752,7 @@ function app() {
         else this.editar(it);
       } else if (t && ['RODOVIÁRIO','OUTROS - Trem'].includes(t)) {
         this.item = t;
-        this.step = this.veioDoIndex ? 'R0' : 'P';
+        this.step = this.veioDoIndex ? 'R0' : 'fila';
       } else {
         this.step = 'fila';
       }
