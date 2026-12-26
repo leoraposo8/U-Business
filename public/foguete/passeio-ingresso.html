@@ -199,7 +199,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
       </div>
 
       <!-- Passo 0: confirmar (item único Ingresso/passeio) -->
-      <div class="card p-6" x-show="step === 0">
+      <div class="card p-6" x-show="false">
         <div class="flex items-center gap-3 mb-2">
           <span class="text-3xl">🎢</span>
           <h2 class="font-bold text-xl">Novo foguete — PASSEIO</h2>
@@ -224,7 +224,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           <input type="checkbox" x-model="semProposta"> Sem proposta
         </label>
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="step = 0">← Voltar</button>
+          <button class="btn btn-ghost" @click="window.location.href='./index.html'">← Voltar</button>
           <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="step = 'T0'">Continuar →</button>
         </div>
       </div>
@@ -596,7 +596,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 <script>
 function app() {
   return {
-    step: 0,
+    step: 'fila',
     item: 'PASSEIO',
     proposta: null,
     semProposta: false,
@@ -702,7 +702,7 @@ function app() {
 
     reset() {
       Object.assign(this, {
-        step: 0, item: 'PASSEIO', proposta: null, semProposta: false,
+        step: 'fila', item: 'PASSEIO', proposta: null, semProposta: false,
         contratante:'', cpfCnpj:'', dataNasc:'', participantes:'', cidade:'', atracao:'', dataPasseio:'', quantidade:1,
         canal:'', quemPaga:'', fornecedorNome:'', valorReservaTrend:0, ravAgencia:0, custoSite:0, valorCobrado:0,
         pagamentos: [{ forma:'Pix', valor:0, taxaPct:2.49, vencimento:'', parcelas:1 }],

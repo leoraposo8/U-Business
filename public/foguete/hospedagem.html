@@ -199,7 +199,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
       </div>
 
       <!-- Passo 0 — Escolher tipo: DIÁRIA, PACOTE ou CRUZEIRO -->
-      <div class="card p-6" x-show="step === 0">
+      <div class="card p-6" x-show="false">
         <h2 class="font-bold text-xl mb-4">O que você vai vender?</h2>
         <div class="grid grid-cols-3 gap-3">
           <button class="p-4 rounded-lg border-2 text-left hover:border-indigo-500"
@@ -247,7 +247,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           <input type="checkbox" x-model="semProposta"> Sem proposta
         </label>
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="veioDoIndex ? location.href='index.html' : step = 0" x-text="veioDoIndex ? '← Outro tipo (passagem, carro, etc)' : '← Voltar'"></button>
+          <button class="btn btn-ghost" @click="location.href='index.html'">← Voltar</button>
           <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="step = 'H1'">Continuar →</button>
         </div>
       </div>
@@ -823,7 +823,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 <script>
 function app() {
   return {
-    step: 0,
+    step: 'fila',
     proposta: null,
     semProposta: false,
 
@@ -957,7 +957,7 @@ function app() {
 
     reset() {
       Object.assign(this, {
-        step: 0, itemTipo: 'DIÁRIA DE HOSPEDAGEM', proposta: null, semProposta: false,
+        step: 'fila', itemTipo: 'DIÁRIA DE HOSPEDAGEM', proposta: null, semProposta: false,
         contratante:'', cpfCnpj:'', dataNasc:'', hospedes:'', cidade:'', origem:'', destino:'', hotel:'', checkin:'', checkout:'', qtdQuartos:1,
         canal:'', quemPaga:'', fornecedorNome:'', ravAgencia:0, valorReservaTrend:0, custoSite:0, valorCobrado:0,
         pagamentos: [{ forma:'Pix', valor:0, taxaPct:2.49, vencimento:'', parcelas:1 }],

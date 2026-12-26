@@ -199,7 +199,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
       </div>
 
       <!-- Passo 0: escolher ITEM -->
-      <div class="card p-6" x-show="step === 0">
+      <div class="card p-6" x-show="false">
         <h2 class="font-bold text-xl mb-4">O que você vai vender?</h2>
         <div class="grid grid-cols-2 gap-3">
           <button class="p-4 rounded-lg border-2 text-left hover:border-purple-500"
@@ -240,7 +240,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           <input type="checkbox" x-model="semProposta"> Sem proposta
         </label>
         <div class="mt-6 flex justify-between">
-          <button class="btn btn-ghost" @click="step = 0">← Voltar</button>
+          <button class="btn btn-ghost" @click="window.location.href='./index.html'">← Voltar</button>
           <button class="btn btn-primary" :disabled="!proposta && !semProposta" @click="step = 'R0'">Continuar →</button>
         </div>
       </div>
@@ -680,7 +680,7 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 <script>
 function app() {
   return {
-    step: 0,
+    step: 'fila',
     item: '',
     proposta: null,
     semProposta: false,
@@ -799,7 +799,7 @@ function app() {
 
     reset() {
       Object.assign(this, {
-        step: 0, item: '', proposta: null, semProposta: false,
+        step: 'fila', item: '', proposta: null, semProposta: false,
         contratante:'', cpfCnpj:'', dataNasc:'', passageiros:'', origem:'', destino:'', cia:'', dataIda:'', dataVolta:'', soIda:true, loc:'', qtdPax:1,
         canal:'', quemPaga:'', fornecedorNome:'', tarifaRF:0, ravAgencia:0, custoSite:0, valorCobrado:0, cartaoUsado:'',
         pagamentos: [{ forma:'Pix', valor:0, taxaPct:2.49, vencimento:'', parcelas:1 }],
