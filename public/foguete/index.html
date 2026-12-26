@@ -229,9 +229,25 @@
         <p class="text-sm text-gray-500 mb-6">A2 · Reserva/cotação da consolidadora, ou print do voo</p>
 
         <div class="mb-4"
-             x-init="$nextTick(() => { if (window.FoguetePrintReader) { const dz = window.FoguetePrintReader.montarDropzone({ onCampos: (c) => aplicarCamposOcr(c), label: 'Ler print da reserva (RF): clique aqui, cole (Ctrl+V) ou arraste' }); $el.appendChild(dz); if (!window._foguetePasteInstalled) { window._foguetePasteInstalled = true; window.FoguetePrintReader.installPasteGlobal((f) => { if (document.querySelector('[x-data]') && Alpine.$data(document.querySelector('[x-data]')).step === 'A2') { dz._ler(f); } }); } } })">
+             x-init="$nextTick(() => {
+               if (!window.FoguetePrintReader) return;
+               const dz = window.FoguetePrintReader.montarDropzone({ onCampos: (c) => aplicarCamposOcr(c), label: 'Clique aqui, arraste, ou cole com Ctrl+V em qualquer lugar da tela' });
+               $el.appendChild(dz);
+               window._foguetePrintReaderDz = dz;
+               if (!window._foguetePasteInstalled) {
+                 window._foguetePasteInstalled = true;
+                 window.FoguetePrintReader.installPasteGlobal((f) => {
+                   const root = document.querySelector('[x-data]');
+                   const d = root && Alpine.$data(root);
+                   if (d && d.step === 'A2' && window._foguetePrintReaderDz) {
+                     window._foguetePrintReaderDz._ler(f);
+                   }
+                 });
+               }
+             })">
           <!-- dropzone injetada via JS -->
         </div>
+        <p class="text-xs text-gray-500 mb-3">💡 Dica: copia o print da RF (Ctrl+C) e cola aqui com Ctrl+V — não precisa clicar primeiro.</p>
         <details class="mb-3 text-xs text-gray-500">
           <summary class="cursor-pointer">demo (simular OCR sem print real)</summary>
           <button type="button" class="mt-2 text-purple-700 underline" @click="simulateOcr()">preencher com print de teste</button>

@@ -24,20 +24,31 @@
     return `${y.padStart(4, '0')}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
 
-  async function interpretarPrint(file) {
+  async function interpretarPrint(file, opts) {
+    opts = opts || {};
     if (!file) throw new Error('Nenhum arquivo');
     const fd = new FormData();
     fd.append('file', file);
-    const headers = {};
-    // A API_KEY é injetada no proxy Vercel; o browser não precisa mandar.
-    const res = await fetch(`${API_BASE}/interpretar-print`, { method: 'POST', headers, body: fd });
-    if (!res.ok) {
-      let msg = `Erro ${res.status}`;
-      try { const j = await res.json(); if (j.detail) msg += ` · ${j.detail}`; } catch {}
-      throw new Error(msg);
+    const ctrl = new AbortController();
+    const timeoutMs = opts.timeoutMs || 90000;
+    const tHandle = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      console.log('[print-reader] enviando', file.name, file.size, 'bytes');
+      const res = await fetch(`${API_BASE}/interpretar-print`, { method: 'POST', body: fd, signal: ctrl.signal });
+      if (!res.ok) {
+        let msg = `Erro ${res.status}`;
+        try { const j = await res.json(); if (j.detail) msg += ` · ${j.detail}`; } catch {}
+        throw new Error(msg);
+      }
+      const data = await res.json();
+      console.log('[print-reader] campos', data.campos);
+      return data.campos || {};
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Timeout (>90s)');
+      throw e;
+    } finally {
+      clearTimeout(tHandle);
     }
-    const data = await res.json();
-    return data.campos || {};
   }
 
   // Converte os `campos` da IA pro formato dadosPrint do index (step A2).
@@ -121,18 +132,29 @@
       err.style.display = 'none';
       lbl.textContent = `⏳ ${labelLendo}`;
       dz.style.opacity = '0.6';
+      let campos;
       try {
-        const campos = await interpretarPrint(file);
-        onCampos(campos);
-        lbl.textContent = `✅ Print lido! Confira os campos.`;
-        setTimeout(() => { lbl.textContent = `✨ ${label}`; }, 2500);
+        campos = await interpretarPrint(file);
       } catch (e) {
+        console.error('[print-reader] falhou', e);
         err.textContent = 'Falhou: ' + (e.message || 'desconhecido');
         err.style.display = 'block';
         lbl.textContent = `✨ ${label}`;
-      } finally {
         lendo = false;
         dz.style.opacity = '1';
+        return;
+      }
+      // IA respondeu — label vai pro OK antes de aplicar (se onCampos jogar, UI fica OK)
+      lbl.textContent = `✅ Print lido! Confira os campos.`;
+      dz.style.opacity = '1';
+      lendo = false;
+      setTimeout(() => { lbl.textContent = `✨ ${label}`; }, 2500);
+      try {
+        onCampos(campos);
+      } catch (e) {
+        console.error('[print-reader] onCampos jogou', e);
+        err.textContent = 'IA leu mas falhou ao preencher: ' + (e.message || 'desconhecido');
+        err.style.display = 'block';
       }
     }
     dz.addEventListener('click', () => fileInput.click());
@@ -163,14 +185,10 @@
     return wrap;
   }
 
-  // Escuta Ctrl+V na janela inteira. Chama callback(file) quando for imagem.
-  // Retorna função pra remover o listener.
+  // Escuta Ctrl+V na janela inteira. Chama callback(file) quando o clipboard
+  // tem imagem — mesmo quando o foco está em um input (porque print não é texto).
   function installPasteGlobal(callback) {
     function onPaste(ev) {
-      const target = ev.target;
-      const tag = target && target.tagName;
-      // ignora paste em campos de texto
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || (target && target.isContentEditable)) return;
       const items = ev.clipboardData && ev.clipboardData.items;
       if (!items) return;
       for (let i = 0; i < items.length; i++) {
