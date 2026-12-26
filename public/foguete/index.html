@@ -1057,19 +1057,14 @@
         <p class="text-sm text-gray-500 mb-4">S1 · AJ = nome da cia, AK = Site direto, AH (markup) e AE (RAV) ficam vazios</p>
 
         <div class="space-y-4">
-          <!-- Contratante -->
-          <div class="relative">
-            <label class="label">Contratante (col E)</label>
-            <input class="input" x-model="contratanteBusca" @focus="filtraClientes()" @input="filtraClientes(); contratante.nome = contratanteBusca" placeholder="Digite pra buscar...">
-            <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-auto z-20" x-show="clientesFiltrados.length > 0 && contratanteBusca">
-              <template x-for="(c, idx) in clientesFiltrados" :key="c.id || (c.nome + '_' + idx)">
-                <button class="block w-full text-left px-3 py-2 hover:bg-purple-50" @click="contratante={...c}; contratanteBusca=c.nome; clientesFiltrados=[]">
-                  <div class="font-medium text-sm" x-text="c.nome"></div>
-                  <div class="text-xs text-gray-500" x-text="c.doc"></div>
-                </button>
-              </template>
+          <!-- Contratante (vem do passo 0) -->
+          <div class="p-3 bg-green-50 border border-green-200 rounded-lg">
+            <div class="text-xs text-gray-500 uppercase">Contratante (col E)</div>
+            <div class="flex items-center justify-between">
+              <div class="font-semibold" x-text="contratante.nome || '(não informado)'"></div>
+              <button class="text-xs text-gray-500 hover:text-red-600" @click="step = 0">trocar</button>
             </div>
-            <input class="input mt-2" x-model="contratante.doc" placeholder="CPF/CNPJ">
+            <div class="text-xs text-gray-600" x-text="(contratante.doc || '') + (contratante.dataNasc ? ' · nasc. ' + contratante.dataNasc.split('-').reverse().join('/') : '')"></div>
           </div>
 
           <!-- Passageiros -->
