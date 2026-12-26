@@ -723,12 +723,12 @@
         <h2 class="font-bold text-xl mb-1">Programa de milhas</h2>
         <p class="text-sm text-gray-500 mb-6">B1 · Qual programa?</p>
 
-        <div class="relative">
+        <div class="relative" @click.outside="programasFiltrados=[]">
           <input class="input" x-model="programaBusca"
                  @focus="filtraProgramas()" @input="filtraProgramas(); programa = programaBusca"
                  placeholder="Clique pra ver lista ou digite pra filtrar...">
           <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-72 overflow-auto z-20"
-               x-show="programasFiltrados.length > 0" @click.outside="programasFiltrados=[]">
+               x-show="programasFiltrados.length > 0">
             <template x-for="p in programasFiltrados" :key="p.programa">
               <button class="block w-full text-left px-3 py-2 hover:bg-purple-50 border-b border-gray-100" @click="selecionaPrograma(p)">
                 <div class="font-medium text-sm" x-text="p.programa"></div>
