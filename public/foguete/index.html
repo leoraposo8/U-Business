@@ -248,6 +248,8 @@
           <!-- dropzone injetada via JS -->
         </div>
         <p class="text-xs text-gray-500 mb-3">💡 Dica: copia o print da RF (Ctrl+C) e cola aqui com Ctrl+V — não precisa clicar primeiro.</p>
+
+        <div x-show="alertaOcr" class="mb-4 p-3 bg-yellow-50 border border-yellow-300 rounded-lg text-sm text-yellow-900" x-text="alertaOcr"></div>
         <details class="mb-3 text-xs text-gray-500">
           <summary class="cursor-pointer">demo (simular OCR sem print real)</summary>
           <button type="button" class="mt-2 text-purple-700 underline" @click="simulateOcr()">preencher com print de teste</button>
@@ -1313,6 +1315,7 @@ function fogueteApp() {
     // Proposta (passo 0.5)
     proposta: null,
     semProposta: false,
+    alertaOcr: '',
     totalEmissoes: 1,
     emissaoAtualIdx: 1,
 
@@ -1521,18 +1524,21 @@ function fogueteApp() {
       console.log('[aplicarCamposOcr] campos recebidos:', JSON.parse(JSON.stringify(campos)));
       let paxAtual = (this.pax && this.pax.length) || this.dadosPrint.quant || 1;
       // Bilhete eletronico: valores por pax. Pergunta o total e multiplica.
+      this.alertaOcr = '';
       if (campos.por_pax === true || campos.tipo_print === 'bilhete') {
         let paxTotal = paxAtual;
         if (paxAtual < 2) {
           const resp = window.prompt('Bilhete eletrônico detectado (valores de 1 pax). Quantos passageiros no TOTAL da reserva?', '1');
           paxTotal = Math.max(1, parseInt(resp, 10) || 1);
         }
-        // multiplica tarifa, taxas, rav antes de passar pro conversor
         if (campos.tarifa != null) campos = { ...campos, tarifa: Number(campos.tarifa) * paxTotal };
         if (campos.taxas != null) campos = { ...campos, taxas: Number(campos.taxas) * paxTotal };
         campos.qtd_adt = paxTotal;
         campos.qtd_chd = 0; campos.qtd_inf = 0;
         paxAtual = paxTotal;
+        if (paxTotal > 1) {
+          this.alertaOcr = '⚠️ Bilhete eletrônico × ' + paxTotal + ' pax. Se houver criança ou bebê, confira — RAV e tarifa podem variar por faixa. Não impede o envio.';
+        }
         console.log('[aplicarCamposOcr] bilhete × ' + paxTotal + ' pax');
       }
       const patch = window.FoguetePrintReader.camposParaDadosPrint(campos, paxAtual);
