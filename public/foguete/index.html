@@ -82,7 +82,7 @@
         <div x-show="!contratante.nome" class="relative mb-2">
           <input class="input" x-model="contratanteBusca" @input="filtraClientes()" @focus="filtraClientes()" placeholder="Buscar por nome, CPF/CNPJ...">
           <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-auto z-20" x-show="clientesFiltrados.length > 0 && contratanteBusca">
-            <template x-for="c in clientesFiltrados" :key="c.nome">
+            <template x-for="(c, idx) in clientesFiltrados" :key="c.id || (c.nome + '_' + idx)">
               <button class="block w-full text-left px-3 py-2 hover:bg-purple-50 border-b border-gray-100" @click="selecionaContratante(c)">
                 <div class="font-medium text-sm" x-text="c.nome"></div>
                 <div class="text-xs text-gray-500">
@@ -323,7 +323,7 @@
         <div class="relative">
           <input class="input" x-model="contratanteBusca" @input="filtraClientes()" placeholder="digite pra buscar...">
           <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-auto z-20" x-show="clientesFiltrados.length > 0 && contratanteBusca">
-            <template x-for="c in clientesFiltrados" :key="c.nome">
+            <template x-for="(c, idx) in clientesFiltrados" :key="c.id || (c.nome + '_' + idx)">
               <button class="block w-full text-left px-3 py-2 hover:bg-purple-50 border-b border-gray-100" @click="selecionaContratante(c)">
                 <div class="font-medium text-sm" x-text="c.nome"></div>
                 <div class="text-xs text-gray-500">
@@ -796,7 +796,7 @@
         <div class="relative">
           <input class="input" x-model="contratanteBusca" @input="filtraClientes()" placeholder="digite pra buscar...">
           <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-auto z-20" x-show="clientesFiltrados.length > 0 && contratanteBusca">
-            <template x-for="c in clientesFiltrados" :key="c.nome">
+            <template x-for="(c, idx) in clientesFiltrados" :key="c.id || (c.nome + '_' + idx)">
               <button class="block w-full text-left px-3 py-2 hover:bg-purple-50 border-b border-gray-100" @click="selecionaContratante(c)">
                 <div class="font-medium text-sm" x-text="c.nome"></div>
                 <div class="text-xs text-gray-500" x-text="c.doc"></div>
@@ -1063,7 +1063,7 @@
             <label class="label">Contratante (col E)</label>
             <input class="input" x-model="contratanteBusca" @focus="filtraClientes()" @input="filtraClientes(); contratante.nome = contratanteBusca" placeholder="Digite pra buscar...">
             <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-auto z-20" x-show="clientesFiltrados.length > 0 && contratanteBusca">
-              <template x-for="c in clientesFiltrados" :key="c.nome">
+              <template x-for="(c, idx) in clientesFiltrados" :key="c.id || (c.nome + '_' + idx)">
                 <button class="block w-full text-left px-3 py-2 hover:bg-purple-50" @click="contratante={...c}; contratanteBusca=c.nome; clientesFiltrados=[]">
                   <div class="font-medium text-sm" x-text="c.nome"></div>
                   <div class="text-xs text-gray-500" x-text="c.doc"></div>
