@@ -326,7 +326,8 @@
             <input class="input" type="number" x-model.number="valorCobrado" step="0.01" placeholder="0.00">
           </div>
 
-          <div x-show="quemPaga === 'Cliente'">
+          <div x-show="quemPaga === 'Cliente'"
+               x-effect="if (quemPaga === 'Cliente') valorCobrado = (Number(custo)||0) + (Number(ravAgencia)||0)">
             <label class="label">Valor cobrado do cliente (col R) <span class="text-gray-400 text-xs">— calculado</span></label>
             <div class="input bg-gray-50 text-gray-700" x-text="'R$ ' + fmtR$((custo||0)+(ravAgencia||0))"></div>
             <div class="text-xs text-gray-500 mt-1">Cartão do cliente na RF — R = custo + RAV, sem markup.</div>
