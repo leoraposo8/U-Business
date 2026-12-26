@@ -67,7 +67,7 @@
       <!-- Passo 0 -->
       <div class="card p-6" x-show="step === 0">
         <h2 class="font-bold text-xl mb-1">Novo foguete</h2>
-        <p class="text-sm text-gray-500 mb-6">Pergunta 0 — o que vai lançar?</p>
+        <p class="text-sm text-gray-500 mb-6">Pergunta 0 — quem contrata e o que vai lançar?</p>
 
         <label class="flex items-center gap-2 mb-6 p-3 bg-yellow-50 rounded-lg border border-yellow-200 cursor-pointer">
           <input type="checkbox" x-model="controleInterno" class="w-4 h-4">
@@ -76,6 +76,46 @@
             <div class="text-xs text-gray-600">Marcar se for ajuste interno (emissão+cancelamento no mesmo dia, contagem CPF, etc) — não vai pro cliente.</div>
           </div>
         </label>
+
+        <!-- Contratante (col E) -->
+        <label class="label">Contratante (col E)</label>
+        <div x-show="!contratante.nome" class="relative mb-2">
+          <input class="input" x-model="contratanteBusca" @input="filtraClientes()" @focus="filtraClientes()" placeholder="Buscar por nome, CPF/CNPJ...">
+          <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-auto z-20" x-show="clientesFiltrados.length > 0 && contratanteBusca">
+            <template x-for="c in clientesFiltrados" :key="c.nome">
+              <button class="block w-full text-left px-3 py-2 hover:bg-purple-50 border-b border-gray-100" @click="selecionaContratante(c)">
+                <div class="font-medium text-sm" x-text="c.nome"></div>
+                <div class="text-xs text-gray-500">
+                  <span x-text="c.doc || '(sem CPF)'"></span>
+                  <span x-show="c.dataNasc" class="ml-2">· nasc. <span x-text="(c.dataNasc||'').split('-').reverse().join('/')"></span></span>
+                  <span class="chip bg-pink-100 text-pink-700 ml-2" x-show="c.agenciaParceira">agência parceira</span>
+                </div>
+              </button>
+            </template>
+          </div>
+          <div class="mt-2 text-xs">
+            <button class="text-purple-700 hover:underline" @click="novoCliente = !novoCliente">+ Cadastrar novo</button>
+          </div>
+          <div x-show="novoCliente" class="mt-3 p-3 bg-purple-50 rounded-lg space-y-2">
+            <input class="input" placeholder="Nome / Razão social" x-model="contratante.nome">
+            <input class="input" placeholder="CPF / CNPJ *" x-model="contratante.doc">
+            <input class="input" type="date" placeholder="Data nascimento (PF)" x-model="contratante.dataNasc" x-show="(contratante.doc||'').replace(/\D/g,'').length === 11">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" x-model="contratante.agenciaParceira">
+              É agência parceira (Guga, Amar Passagens, etc)
+            </label>
+          </div>
+        </div>
+        <div x-show="contratante.nome" class="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between">
+          <div>
+            <div class="font-medium text-sm" x-text="contratante.nome"></div>
+            <div class="text-xs text-gray-500">
+              <span x-text="contratante.doc || '(sem CPF)'"></span>
+              <span x-show="contratante.dataNasc" class="ml-2">· nasc. <span x-text="(contratante.dataNasc||'').split('-').reverse().join('/')"></span></span>
+            </div>
+          </div>
+          <button class="text-xs text-gray-500 hover:text-red-600" @click="limparContratante()">trocar</button>
+        </div>
 
         <label class="label">ITEM (col J)</label>
         <select class="input" x-model="item" @change="irParaFluxo()">
@@ -96,7 +136,7 @@
         </select>
 
         <div class="mt-6 flex justify-end">
-          <button class="btn btn-primary" :disabled="!item" @click="next()">Continuar →</button>
+          <button class="btn btn-primary" :disabled="!item || !contratante.nome || !contratante.doc" @click="next()">Continuar →</button>
         </div>
       </div>
 
@@ -1173,14 +1213,14 @@
       <div class="card p-5 sticky top-24">
         <h3 class="font-bold text-sm uppercase tracking-wide text-gray-600 mb-3">Progresso</h3>
         <ol class="space-y-2 text-sm">
-          <li class="flex items-center gap-2"><span :class="stepClass(0)" class="step-dot">0</span>Tipo</li>
+          <li class="flex items-center gap-2"><span :class="stepClass(0)" class="step-dot">0</span>Quem + O que</li>
           <li class="flex items-center gap-2"><span :class="stepClass('P')" class="step-dot">½</span>Proposta</li>
           <li class="flex items-center gap-2"><span :class="stepClass(1)" class="step-dot">1</span>Consolidadora/Milhas/Site</li>
           <template x-if="tipoCompra === 'consolidadora'">
             <div class="space-y-2">
               <li class="flex items-center gap-2"><span :class="stepClass('A1')" class="step-dot">A1</span>Portal</li>
               <li class="flex items-center gap-2"><span :class="stepClass('A2')" class="step-dot">A2</span>Print</li>
-              <li class="flex items-center gap-2"><span :class="stepClass('A3')" class="step-dot">A3</span>Contratante</li>
+              <li class="flex items-center gap-2" x-show="!contratante.nome"><span :class="stepClass('A3')" class="step-dot">A3</span>Contratante</li>
               <li class="flex items-center gap-2"><span :class="stepClass('A4')" class="step-dot">A4</span>AI (quem paga)</li>
               <li class="flex items-center gap-2"><span :class="stepClass('fila')" class="step-dot">⏳</span>Fila de demandas</li>
               <li class="flex items-center gap-2"><span :class="stepClass('A6')" class="step-dot">A6</span>Execução (bilhete)</li>
@@ -1191,7 +1231,7 @@
             <div class="space-y-2">
               <li class="flex items-center gap-2"><span :class="stepClass('B1')" class="step-dot">B1</span>Programa</li>
               <li class="flex items-center gap-2"><span :class="stepClass('B2')" class="step-dot">B2</span>Cotação</li>
-              <li class="flex items-center gap-2"><span :class="stepClass('B3')" class="step-dot">B3</span>Contratante</li>
+              <li class="flex items-center gap-2" x-show="!contratante.nome"><span :class="stepClass('B3')" class="step-dot">B3</span>Contratante</li>
               <li class="flex items-center gap-2"><span :class="stepClass('B4')" class="step-dot">B4</span>Valor cobrado</li>
               <li class="flex items-center gap-2"><span :class="stepClass('fila')" class="step-dot">⏳</span>Fila de demandas</li>
               <li class="flex items-center gap-2"><span :class="stepClass('B6')" class="step-dot">B6</span>Milheiro + conta</li>
@@ -1249,7 +1289,7 @@ function fogueteApp() {
     clientesFiltrados: [],
     baseClientes: [],
     novoCliente: false,
-    contratante: { nome:'', doc:'', agenciaParceira:false },
+    contratante: { nome:'', doc:'', dataNasc:'', tipo:'', agenciaParceira:false },
 
     // A4 — AI
     ai: '',
@@ -1669,6 +1709,13 @@ function fogueteApp() {
       this.novoCliente = false;
     },
 
+    limparContratante() {
+      this.contratante = { nome:'', doc:'', dataNasc:'', tipo:'', agenciaParceira:false };
+      this.contratanteBusca = '';
+      this.clientesFiltrados = this.baseClientes.slice();
+      this.novoCliente = false;
+    },
+
     async salvarDocContratante() {
       // Grava doc no DB se o contratante existe na base e o valor mudou
       if (!this.contratante.nome || !this.contratante.doc) return;
@@ -1776,9 +1823,13 @@ function fogueteApp() {
       for (const o of [orderA, orderB]) {
         const i = o.indexOf(this.step);
         if (i >= 0 && i < o.length - 1) {
-          const prox = o[i+1];
+          let prox = o[i+1];
+          // Contratante agora é selecionado no passo 0; pula A3/B3 se já preenchido
+          if ((prox === 'A3' || prox === 'B3') && this.contratante && this.contratante.nome && this.contratante.doc) {
+            const j = o.indexOf(prox);
+            if (j >= 0 && j < o.length - 1) prox = o[j+1];
+          }
           // Sync automático: ao entrar no A4 ou B4, R recebe o valor sugerido do print se R=0
-          // Sync automático: ao entrar em A4/B4, R recebe o valor sugerido editado no print
           if (prox === 'A4' && this.dadosPrint.valorSugerido) this.R = this.dadosPrint.valorSugerido;
           if (prox === 'B4' && this.dadosMilhas.valorSugerido) this.R = this.dadosMilhas.valorSugerido;
           // Se só tem 1 forma, pré-preenche com o R total
@@ -2248,7 +2299,7 @@ function fogueteApp() {
       Object.assign(this, {
         step: 0, controleInterno: false, item: '', tipoCompra: '', portal: '',
         nacInternacFixed: false, incentivoPct: 0, incentivoPctSugerido: null, ravPct: 0,
-        contratanteBusca: '', contratante: {nome:'',doc:'',agenciaParceira:false},
+        contratanteBusca: '', contratante: {nome:'',doc:'',dataNasc:'',tipo:'',agenciaParceira:false},
         novoCliente: false,
         ai: '', R: 0, parcelas: 1, formas: [{tipo:'Pix', valor:0}],
         proposta: null, semProposta: false,

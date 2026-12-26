@@ -193,7 +193,7 @@ export async function carregarListas(ctx) {
   const [c, f, ca, i] = await Promise.all([
     getContratantes(), getFornecedores(), getCartoesUb(), getItensPp()
   ]);
-  if ('contratantesCadastrados' in ctx) ctx.contratantesCadastrados = c.map(x => x.nome);
+  if ('contratantesCadastrados' in ctx) ctx.contratantesCadastrados = c.map(x => (x.nome + ' ' + (x.sobrenome || '')).trim());
   if ('fornecedoresCadastrados' in ctx) ctx.fornecedoresCadastrados = f.map(x => x.nome);
   if ('cartoesCadastrados' in ctx) ctx.cartoesCadastrados = ca.map(x => x.apelido);
   if ('cartoesUb' in ctx) ctx.cartoesUb = ca; // nome alternativo
