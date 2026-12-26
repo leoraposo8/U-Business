@@ -231,7 +231,7 @@
         <div class="mb-4"
              x-init="$nextTick(() => {
                if (!window.FoguetePrintReader) return;
-               const dz = window.FoguetePrintReader.montarDropzone({ onCampos: (c) => aplicarCamposOcr(c), label: 'Clique aqui, arraste, ou cole com Ctrl+V em qualquer lugar da tela' });
+               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => limparDadosPrint(), onCampos: (c) => aplicarCamposOcr(c), label: 'Clique aqui, arraste, ou cole com Ctrl+V em qualquer lugar da tela' });
                $el.appendChild(dz);
                window._foguetePrintReaderDz = dz;
                if (!window._foguetePasteInstalled) {
@@ -663,7 +663,7 @@
         <div class="mb-4"
              x-init="$nextTick(() => {
                if (!window.FoguetePrintReader) return;
-               const dz = window.FoguetePrintReader.montarDropzone({ onCampos: (c) => aplicarCamposOcrBilhete(c), label: 'Ler bilhete emitido: clique, arraste, ou Ctrl+V' });
+               const dz = window.FoguetePrintReader.montarDropzone({ onInicio: () => limparBilhete(), onCampos: (c) => aplicarCamposOcrBilhete(c), label: 'Ler bilhete emitido: clique, arraste, ou Ctrl+V' });
                $el.appendChild(dz);
                window._fogueteBilheteDz = dz;
                if (!window._fogueteBilhetePaste) {
@@ -1543,6 +1543,21 @@ function fogueteApp() {
       return Number(((this.dadosPrint.valorSugerido || 0) - this.custoRF()).toFixed(2));
     },
 
+    // Limpa todos os campos do A2 (chamado quando começa a leitura do print).
+    limparDadosPrint() {
+      this.dadosPrint = {
+        cia: '', loc: '', origem: '', destino: '',
+        ida: '', volta: '', quant: 1,
+        tarifa: 0, taxEmbarque: 0, rc: 0, rav: 0,
+        valorSugerido: 0, nacInternac: this.portal === 'Trend' ? 'Trend' : '',
+      };
+      this.ravPct = 0;
+      this.R = 0;
+      this.formas = [];
+      this.incentivoPct = 0;
+      this.alertaOcr = '';
+    },
+
     // Aplica os `campos` retornados pela IA (interpretar-print) no dadosPrint.
     aplicarCamposOcr(campos) {
       if (!window.FoguetePrintReader || !campos) return;
@@ -2357,15 +2372,31 @@ function fogueteApp() {
         }
       }
       const qtd = Math.max(1, Number(dp.quant) || 1);
-      const nomes = String(passageiroNome).split(/[,;\/]/).map(s => s.trim()).filter(Boolean);
+      // Prioriza passageiros_lista do OCR (todos os pax); fallback pro nome único
       const passageiros = [];
-      for (let i = 0; i < qtd; i++) {
-        passageiros.push({
-          nome: (nomes[i] || nomes[0] || 'PASSAGEIRO').toUpperCase(),
-          eticket: '',
-          ida: { assento: '', posicao: '', bagagem: [] },
-          volta: dp.volta ? { assento: '', posicao: '', bagagem: [] } : null,
+      const listaOcr = (ocr && Array.isArray(ocr.passageiros_lista) && ocr.passageiros_lista.length)
+        ? ocr.passageiros_lista : null;
+      if (listaOcr) {
+        listaOcr.forEach(p => {
+          passageiros.push({
+            nome: String(p.nome || 'A CONFIRMAR').toUpperCase(),
+            eticket: '',
+            ida: { assento: '', posicao: '', bagagem: [] },
+            volta: dp.volta ? { assento: '', posicao: '', bagagem: [] } : null,
+          });
         });
+      } else {
+        const nomes = String(passageiroNome).split(/[,;\/]/).map(s => s.trim()).filter(Boolean);
+        for (let i = 0; i < qtd; i++) {
+          // Só duplica nome se o print só trouxe um — demais ficam "A CONFIRMAR"
+          const nome = nomes[i] || (i === 0 ? (nomes[0] || 'PASSAGEIRO') : 'A CONFIRMAR');
+          passageiros.push({
+            nome: String(nome).toUpperCase(),
+            eticket: '',
+            ida: { assento: '', posicao: '', bagagem: [] },
+            volta: dp.volta ? { assento: '', posicao: '', bagagem: [] } : null,
+          });
+        }
       }
       return {
         localizador: (dp.loc || this.resultadoLinha?.['L LOC'] || '').toUpperCase(),
@@ -2461,6 +2492,13 @@ function fogueteApp() {
         dataEmissao: new Date().toISOString().slice(0,10),
       };
       this.compararBilhete();
+    },
+
+    // Limpa o bilhete atual (chamado quando começa a leitura do print no A6).
+    limparBilhete() {
+      this.bilhete = null;
+      this.bilheteOcrCampos = null;
+      this.divergencias = [];
     },
 
     // Chamado pelo PrintDropzone do A6 com os campos extraídos pela IA.

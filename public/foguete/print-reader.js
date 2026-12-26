@@ -151,8 +151,10 @@
   }
 
   // Cria um elemento HTML pronto. Chama onCampos(campos) quando IA retornar.
-  // opts: { onCampos, label?, labelLendo?, classExtra? }
+  // opts: { onInicio?, onCampos, label?, labelLendo?, classExtra? }
+  //  - onInicio: chamado ao iniciar a leitura (pra limpar campos anteriores)
   function montarDropzone(opts) {
+    const onInicio = opts.onInicio || (() => {});
     const onCampos = opts.onCampos || (() => {});
     const label = opts.label || 'Ler print da reserva (RF): clique aqui e cole, ou arraste a imagem';
     const labelLendo = opts.labelLendo || 'Lendo o print…';
@@ -178,6 +180,8 @@
       err.style.display = 'none';
       lbl.textContent = `⏳ ${labelLendo}`;
       dz.style.opacity = '0.6';
+      // Avisa o chamador que a leitura começou (ele deve limpar os campos)
+      try { onInicio(); } catch (e) { console.warn('[print-reader] onInicio:', e); }
       let campos;
       try {
         campos = await interpretarPrint(file);
