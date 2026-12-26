@@ -104,7 +104,9 @@ export async function salvarLancamento(payload) {
     'sync_planilha','linha_planilha','linha_excel','aba_excel','sincronizado_em',
     'revisado_manualmente','revisado_em','revisado_por','revisao_notas',
     // dashboard
-    'lucro_bruto'
+    'lucro_bruto',
+    // bilhete gerado pelo foguete (json pro gerador_bilhete.py)
+    'dados_bilhete'
   ];
   // Enriquecimento automático: tudo que dá pra inferir, inferir aqui
   // (evita repetir em 8 MVPs)
@@ -185,6 +187,21 @@ export async function salvarLancamento(payload) {
     .single();
   if (error) { console.error('[salvarLancamento insert]', error); return null; }
   return data;
+}
+
+// Busca o dados_bilhete (JSON) de uma linha executada, pelo fila_local_id.
+// Usado pra regerar o PDF do bilhete depois da execução.
+export async function dadosBilhetePorFilaLocal(filaLocalId) {
+  if (!filaLocalId) return null;
+  const { data, error } = await sb
+    .from('foguete_lancamentos')
+    .select('dados_bilhete')
+    .eq('fila_local_id', filaLocalId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) { console.error('[dadosBilhetePorFilaLocal]', error); return null; }
+  return data ? data.dados_bilhete : null;
 }
 
 export async function listarLancamentos({ etapa, limit = 50 } = {}) {
@@ -287,6 +304,6 @@ window.fogueteSb = {
   getContratantes, getFornecedores, getCartoesUb, getItensPp,
   carregarListas, esperarSupabase,
   atualizarContratanteDoc, atualizarContratante, criarContratante,
-  salvarLancamento, listarLancamentos,
+  salvarLancamento, listarLancamentos, dadosBilhetePorFilaLocal,
   montarPayload
 };

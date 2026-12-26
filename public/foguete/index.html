@@ -609,6 +609,10 @@
                     <div class="text-xs text-gray-500" x-text="d.linha2 || ''"></div>
                   </div>
                   <div class="flex gap-1 shrink-0">
+                    <button x-show="d._meta.icon === '✈'" class="btn btn-ghost text-xs" :title="'Baixar bilhete PDF'" @click="baixarPdfDaLinha(d)" :disabled="d._baixando">
+                      <span x-show="!d._baixando">📄</span>
+                      <span x-show="d._baixando">⏳</span>
+                    </button>
                     <button class="btn btn-ghost text-xs" @click="d._open = !d._open" x-text="d._open ? '▼' : '▸'"></button>
                     <button class="btn btn-ghost text-xs text-red-600" @click="excluirDemanda(d)">🗑️</button>
                   </div>
@@ -1753,13 +1757,15 @@ function fogueteApp() {
         this.resultadoLinha['Proposta'] = this.proposta.id;
       }
       window.finalizarLinhaExecucao?.(this.resultadoLinha);
+      const dadosBilheteM = this.montarDadosBilhete();
       if (this.demandaAtual?.dbId) {
         window.fogueteSb?.salvarLancamento({
           id: this.demandaAtual.dbId, __item: this.demandaAtual, etapa: 'execucao', linha: {...this.resultadoLinha},
-          dados_execucao: { bilhete: this.bilhete, checkin: this.checkin, cartaoUB: this.cartaoUsado, dataExec: new Date().toISOString() }
+          dados_execucao: { bilhete: this.bilhete, checkin: this.checkin, cartaoUB: this.cartaoUsado, dataExec: new Date().toISOString() },
+          dados_bilhete: dadosBilheteM
         }).catch(e => console.warn('[sb exec milhas]', e));
       }
-      window.fogueteFilaGlobal.update(this.demandaAtual.id, { statusExec:'executado', dataExec: new Date().toISOString(), novaLinha: {...this.resultadoLinha} });
+      window.fogueteFilaGlobal.update(this.demandaAtual.id, { statusExec:'executado', dataExec: new Date().toISOString(), novaLinha: {...this.resultadoLinha}, dadosBilhete: dadosBilheteM });
       this.recarregarFila();
       this.step = 'done';
     },
@@ -2280,29 +2286,75 @@ function fogueteApp() {
       };
       const fmtData = (iso) => iso ? iso.split('-').reverse().join('/') : '';
       const trechos = [];
-      if (dp.origem && dp.destino && dp.ida) {
-        trechos.push({
-          rotulo: dp.volta ? 'IDA' : '',
-          data_extenso: fmtDataExtenso(dp.ida), n_trechos: '1 trecho',
-          saida_hora: '', saida_data: fmtData(dp.ida),
-          saida_cidade: dp.origem, saida_code: dp.origem,
-          voo: String(dp.cia || ''), duracao: '', conexao: 'Direto',
-          cabine: 'Econômica',
-          chegada_cidade: dp.destino, chegada_code: dp.destino,
-          chegada_hora: '', chegada_data: fmtData(dp.ida), mais_um: false,
+      // Prioriza trechos ricos da IA (A6) com hora/voo/duração
+      const ocr = this.bilheteOcrCampos || (this.bilhete && this.bilhete.ocr) || null;
+      if (ocr && Array.isArray(ocr.trechos) && ocr.trechos.length) {
+        const dataIso = (s) => {
+          if (!s) return '';
+          const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+          if (!m) return s;
+          let [_, dd, mm, yy] = m;
+          if (yy.length === 2) yy = '20' + yy;
+          return `${dd.padStart(2,'0')}/${mm.padStart(2,'0')}/${yy}`;
+        };
+        const dataExt = (s) => {
+          const iso = (() => {
+            const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+            if (!m) return '';
+            let [_, dd, mm, yy] = m; if (yy.length === 2) yy = '20' + yy;
+            return `${yy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
+          })();
+          return fmtDataExtenso(iso);
+        };
+        const hasVolta = dp.volta || ocr.trechos.length > 1;
+        // monta cada trecho detalhado
+        ocr.trechos.forEach((t, i) => {
+          const rotulo = hasVolta ? (i === 0 ? 'IDA' : (i === ocr.trechos.length - 1 ? 'VOLTA' : '')) : '';
+          trechos.push({
+            rotulo,
+            data_extenso: dataExt(t.data) || t.data || '',
+            n_trechos: '1 trecho',
+            saida_hora: t.partida || '',
+            saida_data: dataIso(t.data),
+            saida_cidade: t.origem || '',
+            saida_code: t.origem || '',
+            voo: `${t.cia || dp.cia || ''} ${t.voo || ''}`.trim(),
+            duracao: t.duracao || '',
+            conexao: t.conexao || 'Direto',
+            cabine: t.classe || 'Econômica',
+            chegada_cidade: t.destino || '',
+            chegada_code: t.destino || '',
+            chegada_hora: (t.chegada || '').replace(/\s*\+\d+$/, ''),
+            chegada_data: dataIso(t.data),
+            mais_um: /\+\d/.test(t.chegada || ''),
+          });
         });
-      }
-      if (dp.volta && dp.origem && dp.destino) {
-        trechos.push({
-          rotulo: 'VOLTA',
-          data_extenso: fmtDataExtenso(dp.volta), n_trechos: '1 trecho',
-          saida_hora: '', saida_data: fmtData(dp.volta),
-          saida_cidade: dp.destino, saida_code: dp.destino,
-          voo: String(dp.cia || ''), duracao: '', conexao: 'Direto',
-          cabine: 'Econômica',
-          chegada_cidade: dp.origem, chegada_code: dp.origem,
-          chegada_hora: '', chegada_data: fmtData(dp.volta), mais_um: false,
-        });
+      } else {
+        // Fallback: só dados básicos do foguete (sem OCR do bilhete)
+        if (dp.origem && dp.destino && dp.ida) {
+          trechos.push({
+            rotulo: dp.volta ? 'IDA' : '',
+            data_extenso: fmtDataExtenso(dp.ida), n_trechos: '1 trecho',
+            saida_hora: '', saida_data: fmtData(dp.ida),
+            saida_cidade: dp.origem, saida_code: dp.origem,
+            voo: String(dp.cia || ''), duracao: '', conexao: 'Direto',
+            cabine: 'Econômica',
+            chegada_cidade: dp.destino, chegada_code: dp.destino,
+            chegada_hora: '', chegada_data: fmtData(dp.ida), mais_um: false,
+          });
+        }
+        if (dp.volta && dp.origem && dp.destino) {
+          trechos.push({
+            rotulo: 'VOLTA',
+            data_extenso: fmtDataExtenso(dp.volta), n_trechos: '1 trecho',
+            saida_hora: '', saida_data: fmtData(dp.volta),
+            saida_cidade: dp.destino, saida_code: dp.destino,
+            voo: String(dp.cia || ''), duracao: '', conexao: 'Direto',
+            cabine: 'Econômica',
+            chegada_cidade: dp.origem, chegada_code: dp.origem,
+            chegada_hora: '', chegada_data: fmtData(dp.volta), mais_um: false,
+          });
+        }
       }
       const qtd = Math.max(1, Number(dp.quant) || 1);
       const nomes = String(passageiroNome).split(/[,;\/]/).map(s => s.trim()).filter(Boolean);
@@ -2327,6 +2379,45 @@ function fogueteApp() {
           'Documento de identidade com foto obrigatório. Voo internacional: passaporte válido (mínimo 6 meses).',
         ],
       };
+    },
+
+    async baixarPdfDaLinha(d) {
+      if (!d) return;
+      d._baixando = true;
+      try {
+        // 1) tenta pegar dados_bilhete que ficou no item da fila local
+        let dados = d.dadosBilhete;
+        // 2) senão, busca no Supabase pela fila_local_id
+        if (!dados && window.fogueteSb && d.id) {
+          try {
+            const sb = await window.esperarFogueteSb();
+            if (sb.dadosBilhetePorFilaLocal) dados = await sb.dadosBilhetePorFilaLocal(d.id);
+          } catch (e) { console.warn('[baixarPdf] fetch supabase:', e); }
+        }
+        if (!dados) { alert('Dados do bilhete não encontrados pra esta execução.'); return; }
+        const res = await fetch('/proposta-api/gerar-bilhete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(dados),
+        });
+        if (!res.ok) {
+          let msg = `Erro ${res.status}`;
+          try { const j = await res.json(); if (j.detail) msg += ` · ${j.detail}`; } catch {}
+          throw new Error(msg);
+        }
+        const blob = await res.blob();
+        const loc = dados.localizador || 'bilhete';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `bilhete_${loc}.pdf`;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+      } catch (e) {
+        console.error('[baixarPdfDaLinha]', e);
+        alert('Falhou: ' + (e.message || 'desconhecido'));
+      } finally {
+        d._baixando = false;
+      }
     },
 
     async baixarBilhetePdf() {
@@ -2376,6 +2467,8 @@ function fogueteApp() {
     aplicarCamposOcrBilhete(campos) {
       if (!campos) return;
       console.log('[bilhete] campos:', JSON.parse(JSON.stringify(campos)));
+      // Guarda os campos ricos da IA pra o gerador de PDF usar depois
+      this.bilheteOcrCampos = campos;
       const trechos = Array.isArray(campos.trechos) ? campos.trechos : [];
       const primeiro = trechos[0] || {};
       const ultimo = trechos[trechos.length - 1] || {};
@@ -2496,13 +2589,15 @@ function fogueteApp() {
         this.resultadoLinha['Proposta'] = `${this.proposta.id} (${this.emissaoAtualIdx}/${this.totalEmissoes})`;
       }
       window.finalizarLinhaExecucao?.(this.resultadoLinha);
+      const dadosBilhete = this.montarDadosBilhete();
       if (d.dbId) {
         window.fogueteSb?.salvarLancamento({
           id: d.dbId, __item: d, etapa: 'execucao', linha: {...this.resultadoLinha},
-          dados_execucao: { bilhete: this.bilhete, checkin: this.checkin, cartaoUB: this.cartaoUsado, dataExec: new Date().toISOString() }
+          dados_execucao: { bilhete: this.bilhete, checkin: this.checkin, cartaoUB: this.cartaoUsado, dataExec: new Date().toISOString() },
+          dados_bilhete: dadosBilhete
         }).catch(e => console.warn('[sb exec consol]', e));
       }
-      window.fogueteFilaGlobal.update(d.id, { statusExec:'executado', dataExec: new Date().toISOString(), novaLinha: {...this.resultadoLinha} });
+      window.fogueteFilaGlobal.update(d.id, { statusExec:'executado', dataExec: new Date().toISOString(), novaLinha: {...this.resultadoLinha}, dadosBilhete });
       this.recarregarFila();
       this.step = 'done';
     },
@@ -2560,13 +2655,15 @@ function fogueteApp() {
       };
       if (this.proposta) this.resultadoLinha['Proposta'] = this.proposta.id;
       window.finalizarLinhaExecucao?.(this.resultadoLinha);
+      const dadosBilhete = this.montarDadosBilhete();
       if (d.dbId) {
         window.fogueteSb?.salvarLancamento({
           id: d.dbId, __item: d, etapa: 'execucao', linha: {...this.resultadoLinha},
-          dados_execucao: { bilhete: this.bilhete, checkin: this.checkin, cartaoUB: this.cartaoUsado, dataExec: new Date().toISOString() }
+          dados_execucao: { bilhete: this.bilhete, checkin: this.checkin, cartaoUB: this.cartaoUsado, dataExec: new Date().toISOString() },
+          dados_bilhete: dadosBilhete
         }).catch(e => console.warn('[sb exec site]', e));
       }
-      window.fogueteFilaGlobal.update(d.id, { statusExec:'executado', dataExec: new Date().toISOString(), novaLinha: {...this.resultadoLinha} });
+      window.fogueteFilaGlobal.update(d.id, { statusExec:'executado', dataExec: new Date().toISOString(), novaLinha: {...this.resultadoLinha}, dadosBilhete });
       this.recarregarFila();
       this.step = 'done';
     },
