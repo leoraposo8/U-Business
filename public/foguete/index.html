@@ -1460,6 +1460,8 @@ function fogueteApp() {
 
     async init() {
       this.recarregarFila();
+      // Quando a fila mudar por sync com Supabase (apagamento remoto), recarrega UI
+      window.addEventListener('foguete:fila-mudou', () => this.recarregarFila());
       const url = new URL(window.location.href);
       const execId = url.searchParams.get('execId');
       const editId = url.searchParams.get('editId');

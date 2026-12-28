@@ -673,6 +673,7 @@ function fluxoAB() {
 
     async init() {
       this.recarregarFila();
+      window.addEventListener('foguete:fila-mudou', () => this.recarregarFila());
       const url = new URL(window.location.href);
       const t = url.searchParams.get('itemTipo');
       const execId = url.searchParams.get('execId');

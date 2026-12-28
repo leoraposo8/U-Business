@@ -91,5 +91,37 @@
     location.href = item.modulo + '?' + q.toString();
   }
 
-  window.fogueteFilaGlobal = { list, add, update, remove, get, count, countTotal, pendentes, executadas, hojeISO, abrirEm, MODULOS };
+  // Sincroniza com Supabase: remove da fila local os itens que não existem mais no backend.
+  // Isso permite apagar remotamente (via script/curl) e o Foguete reflete em até 10s.
+  async function sincronizarComSupabase() {
+    try {
+      if (!window.fogueteSb || typeof window.fogueteSb.listarLancamentos !== 'function') return;
+      const backend = await window.fogueteSb.listarLancamentos({ limit: 500 });
+      if (!Array.isArray(backend)) return;
+      const idsBackend = new Set(backend.map(x => x.fila_local_id).filter(Boolean));
+      const atual = load();
+      // Remove da fila local qualquer item que tem dbId (foi salvo no backend) mas sumiu de lá
+      const antesLen = atual.length;
+      const novo = atual.filter(x => {
+        if (!x.dbId && !idsBackend.has(x.id)) return true;
+        return idsBackend.has(x.id);
+      });
+      if (novo.length !== antesLen) {
+        save(novo);
+        console.log(`[fila-global] sync: removidos ${antesLen - novo.length} itens apagados no backend`);
+        window.dispatchEvent(new CustomEvent('foguete:fila-mudou'));
+      }
+    } catch (e) { console.warn('[fila-global] sincronizarComSupabase:', e); }
+  }
+
+  // Auto-sync: a cada 10s e também ao focar a aba
+  if (typeof window !== 'undefined') {
+    setInterval(sincronizarComSupabase, 10000);
+    window.addEventListener('focus', sincronizarComSupabase);
+  }
+
+  // Reset total — pra ser chamado via console ou botão admin
+  function resetTotal() { save([]); window.dispatchEvent(new CustomEvent('foguete:fila-mudou')); }
+
+  window.fogueteFilaGlobal = { list, add, update, remove, get, count, countTotal, pendentes, executadas, hojeISO, abrirEm, MODULOS, sincronizarComSupabase, resetTotal };
 })();

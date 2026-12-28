@@ -720,6 +720,7 @@ function app() {
         }
       } catch (e) { console.warn('[contratante-url]', e); }
       this.recarregarFila();
+      window.addEventListener('foguete:fila-mudou', () => this.recarregarFila());
       const url = new URL(window.location.href);
       const execId = url.searchParams.get('execId');
       const editId = url.searchParams.get('editId');
