@@ -500,7 +500,50 @@ input[type=number] { -moz-appearance:textfield; appearance:textfield; }
           <button class="btn btn-ghost" @click="step = 'H0'">← Voltar</button>
           <button class="btn btn-primary"
                   :disabled="canal !== 'milhas' ? (!quemPaga || (quemPaga==='Fornecedor' && !fornecedorNome)) : (!origemMilhas || (origemMilhas==='milheiro' && (!milheiroNome || !quemPagouTaxas)) || (origemMilhas==='mutuo' && !contaMilhas))"
-                  @click="step = 'H3'">Continuar →</button>
+                  @click="step = (canal === 'trend') ? 'H2B' : 'H3'">Continuar →</button>
+        </div>
+      </div>
+
+      <!-- H2B — Upload do print Trend (resumo ou executado) -->
+      <div class="card p-6" x-show="step === 'H2B'">
+        <h2 class="font-bold text-xl mb-1">Print da Trend</h2>
+        <p class="text-sm text-gray-500 mb-4">Passo H2B · cola ou anexa o print do RESUMO (pré-emissão) ou do PACOTE CONCLUÍDO (executado)</p>
+
+        <div id="trend-hotel-dropzone" class="mb-4"></div>
+
+        <div x-show="trendHotel.pacote_num || trendHotel.valor_total" class="bg-purple-50 border border-purple-200 rounded-lg p-4 text-sm space-y-2">
+          <div class="font-semibold text-purple-900">
+            <span x-text="trendHotel.status === 'executado' ? '✅ Executado' : '📝 Resumo'"></span>
+            <span x-show="trendHotel.pacote_num"> · Pacote nº <span x-text="trendHotel.pacote_num"></span></span>
+          </div>
+          <template x-for="(r, idx) in (trendHotel.reservas || [])" :key="idx">
+            <div class="border-l-4 border-purple-400 pl-3">
+              <div><strong x-text="r.nome"></strong> <span x-show="r.categoria" x-text="'· ' + r.categoria + '★'"></span></div>
+              <div class="text-gray-600" x-text="(r.checkin||'') + ' → ' + (r.checkout||'') + ' · ' + (r.noites||'?') + ' diárias'"></div>
+              <div class="text-gray-500 text-xs" x-text="(r.quartos||[]).map(q => (q.desc||'') + (q.regime ? ' · '+q.regime : '')).join(' | ')"></div>
+            </div>
+          </template>
+          <div class="pt-2 border-t">
+            <div>Valor total: <strong>R$ <span x-text="fmtR$(trendHotel.valor_total)"></span></strong></div>
+            <div x-show="trendHotel.comissao">Comissão Trend: R$ <span x-text="fmtR$(trendHotel.comissao)"></span></div>
+          </div>
+          <div x-show="trendHotel.passageiros && trendHotel.passageiros.length">
+            <strong>Viajantes:</strong>
+            <template x-for="p in trendHotel.passageiros" :key="p.cpf + p.nome">
+              <div class="text-xs text-gray-700" x-text="p.nome + (p.cpf ? ' (CPF: ' + p.cpf + ')' : '')"></div>
+            </template>
+          </div>
+        </div>
+
+        <div x-show="trendHotel.status === 'resumo'" class="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+          ⚠️ Print de RESUMO (ainda não emitido). Comissão será preenchida na etapa de execução.
+        </div>
+
+        <div class="mt-6 flex justify-between">
+          <button class="btn btn-ghost" @click="step = 'H2'; trendHotel = {}">← Voltar</button>
+          <button class="btn btn-primary"
+                  :disabled="!trendHotel.valor_total"
+                  @click="aplicarTrendHotel(); step = 'H3'">Continuar →</button>
         </div>
       </div>
 
@@ -851,6 +894,10 @@ function app() {
     valorCobrado: 0,
     pagamentos: [{ forma: 'Pix', valor: 0, taxaPct: 2.49, vencimento: '', parcelas: 1 }],
 
+    // Leitor de print Trend (H2B)
+    trendHotel: {},
+    trendHotelDropzoneMontado: false,
+
     // Milhas / Pontos (canal === 'milhas')
     origemMilhas: '',         // milheiro | mutuo
     milheiroNome: '',
@@ -930,11 +977,58 @@ function app() {
           this.pagamentos[0].valor = v || 0;
         }
       });
+      // Monta dropzone Trend quando entra em H2B
+      this.$watch('step', (v) => {
+        if (v === 'H2B') this.$nextTick(() => this.montarDropzoneTrendHotel());
+      });
       // Listas vindas do Supabase
       try {
         const sb = await window.esperarFogueteSb();
         await sb.carregarListas(this);
       } catch (e) { console.warn('[init] listas Supabase:', e); }
+    },
+
+    montarDropzoneTrendHotel() {
+      if (this.trendHotelDropzoneMontado) return;
+      const host = document.getElementById('trend-hotel-dropzone');
+      if (!host || !window.FoguetePrintReader) return;
+      const self = this;
+      const el = window.FoguetePrintReader.montarDropzone({
+        label: 'Cole ou arraste o print (Ctrl+V) — RESUMO ou PACOTE CONCLUÍDO',
+        labelLendo: 'Lendo print Trend com IA...',
+        tipo: 'trend_hotel',
+        onInicio() { self.trendHotel = {}; },
+        onCampos(campos) { self.trendHotel = campos || {}; },
+      });
+      host.appendChild(el);
+      this.trendHotelDropzoneMontado = true;
+    },
+
+    aplicarTrendHotel() {
+      const t = this.trendHotel || {};
+      const r = (t.reservas && t.reservas[0]) || {};
+      this.hotel = r.nome || this.hotel;
+      this.cidade = r.cidade || this.cidade;
+      this.origem = r.cidade || this.origem;
+      this.destino = r.cidade || this.destino;
+      this.checkin = this._ddmmToIso(r.checkin) || this.checkin;
+      this.checkout = this._ddmmToIso(r.checkout) || this.checkout;
+      this.qtdQuartos = (r.quartos && r.quartos.length) || this.qtdQuartos || 1;
+      this.nReserva = t.pacote_num || r.reserva_num || this.nReserva;
+      this.valorCobrado = t.valor_total || this.valorCobrado;
+      this.valorReservaTrend = t.valor_total || 0;
+      this.ravAgencia = t.comissao || 0;
+      const nomes = (t.passageiros || []).map(p => p.nome).filter(Boolean);
+      if (nomes.length) this.hospedes = nomes.join(' / ');
+    },
+
+    _ddmmToIso(s) {
+      if (!s) return '';
+      const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      if (!m) return '';
+      let [_, d, mo, y] = m;
+      if (y.length === 2) y = '20' + y;
+      return `${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;
     },
 
     recarregarFila() {

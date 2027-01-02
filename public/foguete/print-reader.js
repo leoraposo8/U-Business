@@ -29,11 +29,12 @@
     if (!file) throw new Error('Nenhum arquivo');
     const fd = new FormData();
     fd.append('file', file);
+    if (opts.tipo) fd.append('tipo', opts.tipo);
     const ctrl = new AbortController();
     const timeoutMs = opts.timeoutMs || 90000;
     const tHandle = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      console.log('[print-reader] enviando', file.name, file.size, 'bytes');
+      console.log('[print-reader] enviando', file.name, file.size, 'bytes', opts.tipo ? `(tipo=${opts.tipo})` : '');
       const res = await fetch(`${API_BASE}/interpretar-print`, { method: 'POST', body: fd, signal: ctrl.signal });
       if (!res.ok) {
         let msg = `Erro ${res.status}`;
@@ -184,7 +185,7 @@
       try { onInicio(); } catch (e) { console.warn('[print-reader] onInicio:', e); }
       let campos;
       try {
-        campos = await interpretarPrint(file);
+        campos = await interpretarPrint(file, { tipo: opts.tipo || '' });
       } catch (e) {
         console.error('[print-reader] falhou', e);
         err.textContent = 'Falhou: ' + (e.message || 'desconhecido');
